@@ -668,6 +668,9 @@ body {
 /* ---------- Panel sections ---------- */
 
 .section__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 2px;
   font-size: 10px;
   font-weight: 700;
@@ -1124,7 +1127,7 @@ body {
 
 .traffic__row {
   display: grid;
-  grid-template-columns: 8px 70px 1fr auto;
+  grid-template-columns: 26px 70px 1fr auto;
   grid-template-rows: auto auto;
   align-items: center;
   column-gap: 8px;
@@ -1143,11 +1146,32 @@ body {
   background: rgba(255, 255, 255, 0.04);
 }
 
-.traffic__row i {
+.traffic__row > i {
   grid-row: span 2;
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+.traffic__badge {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1.5px solid;
+  overflow: hidden;
+}
+
+.traffic__badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.traffic__badge .logo {
+  border-radius: 5px;
 }
 
 .traffic__cs {
@@ -1233,4 +1257,72 @@ body {
   .app:has(.panel) .mapinfo {
     display: none;
   }
+}
+
+/* ---------- Flags, logos, badges, icons ---------- */
+
+.flag {
+  width: 1.33em;
+  height: 1em;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+  vertical-align: -0.12em;
+  background-size: cover;
+}
+
+.logo {
+  flex: none;
+  display: inline-block;
+  border-radius: 10px;
+  background: #fff;
+  object-fit: cover;
+  vertical-align: middle;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.logo--text {
+  display: inline-grid;
+  place-items: center;
+  background: linear-gradient(135deg, #1d2b44, #0f1829);
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.fact dd .logo {
+  border-radius: 4px;
+  margin-right: 4px;
+  vertical-align: -4px;
+}
+
+.panel__id {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.panel__id > .logo {
+  margin-top: 4px;
+}
+
+.badge {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font: 700 9.5px var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.badge--mil {
+  color: #ffcf5c;
+  border: 1px solid rgba(255, 207, 92, 0.55);
+  background: rgba(255, 207, 92, 0.08);
+}
+
+.ico {
+  flex: none;
+}
+
+.search__kind .logo {
+  border-radius: 6px;
 }

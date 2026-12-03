@@ -8,9 +8,11 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "data:airports": "node scripts/build-airports.mjs",
+    "data:reference": "node scripts/build-reference.mjs",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "flag-icons": "^7.6.0",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

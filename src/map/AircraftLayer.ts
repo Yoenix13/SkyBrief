@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import type { Aircraft } from '../types';
 import { altitudeColor } from '../lib/units';
+import { SHAPE_SCALE, shapeFor, sprite } from './shapes';
 
 /**
  * Renders every aircraft onto ONE <canvas> overlay.
@@ -15,32 +16,6 @@ const HIT_RADIUS = 14;
 const PREDICT_SECONDS = 180; // selected aircraft's speed vector: where it'll be in 3 min
 const LABEL_MIN_ZOOM = 9;
 const LABEL_MAX_COUNT = 350;
-
-/** Top-down airliner silhouette in a 32×32 box, nose pointing north. */
-const PLANE_PATH = new Path2D(
-  'M16 1.5c1.1 0 1.8 1.2 1.8 2.8v7.4l11.2 6.4v2.8l-11.2-3.4v6.9l3.1 2.4v2.3L16 27.6l-4.9 1.5v-2.3l3.1-2.4v-6.9L3 20.9v-2.8l11.2-6.4V4.3c0-1.6.7-2.8 1.8-2.8z',
-);
-
-const SPRITE_PX = 64; // sprites are rasterised large, then drawn scaled down → crisp on HiDPI
-const spriteCache = new Map<string, HTMLCanvasElement>();
-
-function sprite(color: string): HTMLCanvasElement {
-  let c = spriteCache.get(color);
-  if (c) return c;
-  c = document.createElement('canvas');
-  c.width = c.height = SPRITE_PX;
-  const ctx = c.getContext('2d')!;
-  ctx.scale(SPRITE_PX / 32, SPRITE_PX / 32);
-  // Dark outline so icons stay legible over bright map labels.
-  ctx.lineWidth = 2.2;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(3,6,12,0.9)';
-  ctx.stroke(PLANE_PATH);
-  ctx.fillStyle = color;
-  ctx.fill(PLANE_PATH);
-  spriteCache.set(color, c);
-  return c;
-}
 
 function iconSize(zoom: number) {
   if (zoom < 5) return 14;
@@ -328,7 +303,9 @@ export class AircraftLayer extends L.Layer {
     const cos = Math.cos(rad) * dpr;
     const sin = Math.sin(rad) * dpr;
     this.ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
-    this.ctx.drawImage(sprite(altitudeColor(a.baroAltitude, a.onGround)), -half, -half, s, s);
+    const shape = shapeFor(a);
+    const k = SHAPE_SCALE[shape];
+    this.ctx.drawImage(sprite(shape, altitudeColor(a.baroAltitude, a.onGround)), -half * k, -half * k, s * k, s * k);
   }
 
   private drawLabel(a: Aircraft, x: number, y: number, half: number, emphasised: boolean) {

@@ -4,7 +4,9 @@ import { bearing, distanceNm, type Runway } from '../data/airports';
 import { useNow } from '../hooks/useNow';
 import { altitudeColor, formatAltitude, formatFlightLevel, toKnots } from '../lib/units';
 import type { Aircraft } from '../types';
-import { Fact, Section } from './ui';
+import { Fact, Section, SectionTitle } from './ui';
+import { AirlineLogo } from './badges';
+import { airlineForCallsign } from '../data/reference';
 
 /** Pieces shared by the airport and location briefings. */
 
@@ -47,9 +49,9 @@ export function MetarBlock({ metar, title = 'Weather (METAR)', distance }: { met
   const ceil = ceilingFt(metar);
   return (
     <section className="section">
-      <h3 className="section__title">
+      <SectionTitle icon="doc">
         {title} <CategoryChip metar={metar} />
-      </h3>
+      </SectionTitle>
       <div className="wx-head">
         <span className="mono">{metar.station}</span>
         {distance && <span>{distance}</span>}
@@ -162,7 +164,7 @@ export function WindsAloft({ wx }: { wx: PlaceWeather }) {
   if (!rows.length) return null;
   return (
     <section className="section">
-      <h3 className="section__title">Winds aloft (model)</h3>
+      <SectionTitle icon="wind">Winds aloft (model)</SectionTitle>
       <table className="aloft">
         <thead>
           <tr>
@@ -191,7 +193,7 @@ export function SunAndTime({ wx }: { wx: PlaceWeather }) {
   const now = useNow(30_000);
   const hm = (iso: string | null) => (iso ? iso.slice(11, 16) : null);
   return (
-    <Section title="Time & daylight">
+    <Section title="Time & daylight" icon="sun">
       <Fact k="Local time" v={`${localTime(wx.utcOffsetSec, now)} · ${formatOffset(wx.utcOffsetSec)}`} />
       <Fact k="Time zone" v={wx.timezone} />
       <Fact k="Sunrise / sunset" v={wx.sunrise && wx.sunset ? `${hm(wx.sunrise)} / ${hm(wx.sunset)} local` : null} />
@@ -225,7 +227,7 @@ export function NearbyTraffic({
   const ground = near.filter((x) => x.a.onGround).length;
   return (
     <section className="section">
-      <h3 className="section__title">{title}</h3>
+      <SectionTitle icon="radar">{title}</SectionTitle>
       <div className="wx-head">
         <span>
           {near.length} aircraft within {radiusNm} NM
@@ -238,7 +240,7 @@ export function NearbyTraffic({
           {near.slice(0, 8).map(({ a, d }) => (
             <li key={a.icao24}>
               <button className="traffic__row" onClick={() => onSelect(a.icao24)}>
-                <i style={{ background: altitudeColor(a.baroAltitude, a.onGround) }} />
+                <TrafficBadge a={a} />
                 <span className="mono traffic__cs">{a.callsign ?? a.icao24.toUpperCase()}</span>
                 <span className="traffic__type">{a.typeCode ?? ''}</span>
                 <span className="mono">{formatFlightLevel(a.baroAltitude, a.onGround) ?? formatAltitude(a.baroAltitude, a.onGround)}</span>
@@ -252,5 +254,19 @@ export function NearbyTraffic({
         </ul>
       )}
     </section>
+  );
+}
+
+/** Airline logo when the callsign belongs to a known airline, else an altitude-coloured dot. */
+function TrafficBadge({ a }: { a: Aircraft }) {
+  const al = airlineForCallsign(a.callsign);
+  return (
+    <span className="traffic__badge" style={{ borderColor: altitudeColor(a.baroAltitude, a.onGround) }}>
+      {al ? (
+        <AirlineLogo iata={al.iata} icao={al.icao} name={al.name} size={22} />
+      ) : (
+        <i style={{ background: altitudeColor(a.baroAltitude, a.onGround) }} />
+      )}
+    </span>
   );
 }
