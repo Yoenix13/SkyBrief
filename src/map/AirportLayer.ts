@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import type { Airport } from '../data/airports';
+import type { Airport, RunwayGeometry } from '../data/airports';
 
 /**
  * Every airport in the world on one canvas, below the aircraft.
@@ -15,6 +15,15 @@ import type { Airport } from '../data/airports';
 const SHOW_FROM = [3, 6, 8, 8]; // by airport type: large, medium, small, seaplane
 const LABEL_FROM = [5, 8, 10, 10];
 const HIT_RADIUS = 9;
+const RUNWAYS_FROM = 10;
+const RUNWAY_LABELS_FROM = 12;
+const RUNWAY_COLOR = ['#aab6c8', '#7d9a62', '#4f8fd6']; // paved, unpaved (grass, dirt…), water
+
+const mercX = (lon: number) => (lon + 180) / 360;
+const mercY = (lat: number) => {
+  const s = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
 
 const STYLE = [
   { r: 4.5, stroke: '#e8eefc', fill: '#0b1220', width: 1.6 }, // large
@@ -33,6 +42,10 @@ export class AirportLayer extends L.Layer {
   private frame = 0;
   private animatingZoom = false;
   private hoverIdx = -1;
+  // Runways: normalised Mercator end points, width, kind, designators.
+  private rw: Float64Array = new Float64Array(0);
+  private rwInfo: number[] = [];
+  private rwIds: string[] = [];
 
   private hitX = new Float32Array(0);
   private hitY = new Float32Array(0);
@@ -56,6 +69,23 @@ export class AirportLayer extends L.Layer {
       this.mx[i] = (a.lon + 180) / 360;
       this.my[i] = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
     }
+    this.requestDraw();
+  }
+
+  setRunways(g: RunwayGeometry) {
+    const n = g.id.length;
+    this.rw = new Float64Array(n * 4);
+    this.rwInfo = new Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const o = i * 6;
+      this.rw[i * 4] = mercX(g.r[o + 1]);
+      this.rw[i * 4 + 1] = mercY(g.r[o]);
+      this.rw[i * 4 + 2] = mercX(g.r[o + 3]);
+      this.rw[i * 4 + 3] = mercY(g.r[o + 2]);
+      this.rwInfo[i * 2] = g.r[o + 4];
+      this.rwInfo[i * 2 + 1] = g.r[o + 5];
+    }
+    this.rwIds = g.id;
     this.requestDraw();
   }
 
@@ -162,6 +192,8 @@ export class AirportLayer extends L.Layer {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    if (zoom >= RUNWAYS_FROM && this.rwIds.length) this.drawRunways(tl, worldPx, size, zoom);
+
     // Dots, smallest airports first.
     let n = 0;
     let selK = -1;
@@ -179,6 +211,14 @@ export class AirportLayer extends L.Layer {
       if (a.ident === this.selected) selK = n;
       n++;
       const st = STYLE[a.type];
+      if (zoom >= 13 && a.ident !== this.selected && a.ident !== this.list[this.hoverIdx]?.ident) {
+        // Close in, runways tell the story: a small marker only.
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = st.stroke;
+        ctx.fill();
+        continue;
+      }
       if (zoom < 5 && a.ident !== this.selected) {
         // World view: just a faint dot per major airport, so the map stays readable.
         ctx.globalAlpha = 0.55;
@@ -245,6 +285,71 @@ export class AirportLayer extends L.Layer {
       ctx.strokeStyle = ring;
       ctx.stroke();
       label(k, true);
+    }
+  }
+
+  /** Runways at their real width (at least 2 px), with designators and centrelines close in. */
+  private drawRunways(tl: L.Point, worldPx: number, size: L.Point, zoom: number) {
+    const ctx = this.ctx;
+    const n = this.rwIds.length;
+    const pad = 200;
+    const labels: [number, number, string][] = [];
+    ctx.lineCap = 'butt';
+    for (let i = 0; i < n; i++) {
+      let x1 = this.rw[i * 4] * worldPx - tl.x;
+      const y1 = this.rw[i * 4 + 1] * worldPx - tl.y;
+      let x2 = this.rw[i * 4 + 2] * worldPx - tl.x;
+      const y2 = this.rw[i * 4 + 3] * worldPx - tl.y;
+      // Bring onto the world copy in view.
+      const shift = Math.floor((x1 + pad) / worldPx) * worldPx;
+      x1 -= shift;
+      x2 -= shift;
+      if (Math.max(x1, x2) < -pad || Math.min(x1, x2) > size.x + pad || Math.max(y1, y2) < -pad || Math.min(y1, y2) > size.y + pad) continue;
+      const kind = this.rwInfo[i * 2 + 1];
+      const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * this.rw[i * 4 + 1]))) ; // radians
+      const mPerPx = (40_075_016.686 * Math.cos(lat)) / worldPx;
+      const widthFt = this.rwInfo[i * 2] || 75;
+      const w = Math.min(80, Math.max(2, (widthFt * 0.3048) / mPerPx));
+      ctx.globalAlpha = kind & 4 ? 0.5 : 1;
+      ctx.strokeStyle = 'rgba(3,6,12,0.75)';
+      ctx.lineWidth = w + 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.strokeStyle = RUNWAY_COLOR[kind & 3] ?? RUNWAY_COLOR[0];
+      ctx.lineWidth = w;
+      ctx.stroke();
+      if (zoom >= 13 && w >= 6 && (kind & 3) === 0) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = Math.max(1, w / 30);
+        ctx.setLineDash([Math.max(6, w * 0.6), Math.max(5, w * 0.45)]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.globalAlpha = 1;
+      if (zoom >= RUNWAY_LABELS_FROM) {
+        const [a, b] = this.rwIds[i].split('/');
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const ux = (x2 - x1) / len;
+        const uy = (y2 - y1) / len;
+        // Each designator sits just beyond its own threshold.
+        if (a) labels.push([x1 - ux * 12, y1 - uy * 12, a]);
+        if (b) labels.push([x2 + ux * 12, y2 + uy * 12, b]);
+      }
+    }
+    if (labels.length) {
+      ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const [x, y, t] of labels) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(5,8,15,0.9)';
+        ctx.strokeText(t, x, y);
+        ctx.fillStyle = '#f3f6fb';
+        ctx.fillText(t, x, y);
+      }
+      ctx.textAlign = 'start';
     }
   }
 }

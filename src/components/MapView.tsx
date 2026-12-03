@@ -6,7 +6,7 @@ import { AirportLayer } from '../map/AirportLayer';
 import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
 import { WeatherRadar } from '../map/weather';
-import { ensureSmall, loadMajorAirports, type Airport } from '../data/airports';
+import { ensureSmall, loadMajorAirports, loadRunwayGeometry, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
 import { MapInfo } from './MapInfo';
@@ -170,6 +170,15 @@ export function MapView({
         .catch(() => (smallLoaded = false));
     };
     map.on('zoomend', maybeLoadSmall);
+    let runwaysLoaded = false;
+    const maybeLoadRunways = () => {
+      if (runwaysLoaded || !airportsOn.current || map.getZoom() < 9) return;
+      runwaysLoaded = true;
+      loadRunwayGeometry()
+        .then((g) => airports.setRunways(g))
+        .catch(() => (runwaysLoaded = false));
+    };
+    map.on('zoomend', maybeLoadRunways);
     map.on('zoomend', () => setZoom(map.getZoom()));
     setZoom(map.getZoom());
 

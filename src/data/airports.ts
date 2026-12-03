@@ -252,3 +252,26 @@ export function flag(cc: string): string {
   if (!/^[A-Z]{2}$/.test(cc)) return '';
   return String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
+
+// ---- runway geometry (for drawing) -----------------------------------------------------
+
+export interface RunwayGeometry {
+  /** [lat1, lon1, lat2, lon2, widthFt, kind] per runway; kind 0 paved, 1 unpaved, 2 water, +4 estimated. */
+  r: number[];
+  /** "09L/27R": designators of the first and second end. */
+  id: string[];
+}
+
+let runwaysPromise: Promise<RunwayGeometry> | null = null;
+export function loadRunwayGeometry() {
+  runwaysPromise ??= fetch(`${BASE}runways.json`)
+    .then((r) => {
+      if (!r.ok) throw new Error(`runways.json: ${r.status}`);
+      return r.json() as Promise<RunwayGeometry>;
+    })
+    .catch((e) => {
+      runwaysPromise = null;
+      throw e;
+    });
+  return runwaysPromise;
+}
