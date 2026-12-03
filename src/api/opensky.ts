@@ -59,6 +59,8 @@ export async function fetchStates(bbox: BBox | null, signal?: AbortSignal): Prom
   return { time: body.time, aircraft: parseStates(body.states ?? []) };
 }
 
+const OPENSKY_POSITION_SOURCE: Record<number, string> = { 0: 'ADS-B', 1: 'ASTERIX', 2: 'MLAT', 3: 'FLARM' };
+
 function parseStates(states: StateVector[]): Aircraft[] {
   const out: Aircraft[] = [];
   for (const s of states) {
@@ -80,6 +82,8 @@ function parseStates(states: StateVector[]): Aircraft[] {
       verticalRate: s[11],
       geoAltitude: s[13],
       squawk: s[14],
+      dataSource: 'OpenSky Network',
+      positionSource: OPENSKY_POSITION_SOURCE[s[16]] ?? null,
     });
   }
   return out;

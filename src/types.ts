@@ -23,6 +23,29 @@ export interface Aircraft {
   squawk: string | null;
   /** Unix seconds of the last message received from this aircraft. */
   lastContact: number;
+  /** Where the data came from, e.g. "adsb.lol" or "OpenSky Network". */
+  dataSource: string;
+  /** How the position was obtained, e.g. "ADS-B", "MLAT", "TIS-B". */
+  positionSource?: string | null;
+  /** Extra Mode S / ADS-B data, only for aircraft that broadcast it (adsb.lol). */
+  details?: AircraftDetails;
+}
+
+/** Aviation units as broadcast: knots, feet, degrees, °C, hPa. Missing = not broadcast. */
+export interface AircraftDetails {
+  ias?: number;
+  tas?: number;
+  mach?: number;
+  windDir?: number;
+  windSpeed?: number;
+  oat?: number;
+  tat?: number;
+  trueHeading?: number;
+  magHeading?: number;
+  selectedAltitude?: number;
+  qnh?: number;
+  /** Emitter category, e.g. "A3" (large aircraft). */
+  category?: string;
 }
 
 export interface BBox {
