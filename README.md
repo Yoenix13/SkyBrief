@@ -51,6 +51,7 @@ src/
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   hooks/useAircraftFeed.ts   15 s polling for the current view (no overlap, backoff, pauses when tab hidden)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
+  map/basemap.ts             Dark basemap (Esri, no key) with OpenStreetMap fallback; VITE_TILE_URL to override
   map/AircraftLayer.ts       Custom Leaflet layer: draws every aircraft on one canvas, hit-tests clicks
   components/MapView.tsx     Creates the Leaflet map once; pushes data into the layer
   components/AircraftPanel.tsx  Selected-aircraft instruments
