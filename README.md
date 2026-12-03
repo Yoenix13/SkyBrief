@@ -37,6 +37,21 @@ Vercel Function serving `/api/opensky/states/all`, so the app works with no extr
 OpenSky variables under Project → Settings → Environment Variables; without them it runs anonymously.
 Variables scoped to Production only are not available to Preview deployments (e.g. pull requests).
 
+**OpenSky blocks requests from AWS, which Vercel Functions run on**, and doesn't let browsers on
+other sites read its API directly. So the hosted site fetches through a Cloudflare Worker
+(`worker/`) instead:
+
+```bash
+cd worker
+npx wrangler deploy
+npx wrangler secret put OPENSKY_CLIENT_ID
+npx wrangler secret put OPENSKY_CLIENT_SECRET
+```
+
+Then set `VITE_OPENSKY_BASE` in Vercel to the Worker's URL (e.g.
+`https://skybrief-opensky.<your-subdomain>.workers.dev`) and redeploy. Add your site's address to
+`ALLOWED_ORIGINS` in `worker/wrangler.toml` if it isn't `https://skybrief-olive.vercel.app`.
+
 On other static hosts, serve `/api/opensky/states/all` from your own backend, or point
 `VITE_OPENSKY_BASE` at another endpoint.
 
@@ -44,6 +59,7 @@ On other static hosts, serve `/api/opensky/states/all` from your own backend, or
 
 ```
 api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
+worker/                      The same proxy as a Cloudflare Worker, with CORS (used by the hosted site)
 server/openskyProxy.ts       Vite plugin that runs the same proxy in dev / preview
 src/
   main.tsx, App.tsx          Entry + top-level state (selected aircraft, last-known fallback)

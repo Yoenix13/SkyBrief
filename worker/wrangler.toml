@@ -1,0 +1,7 @@
+name = "skybrief-opensky"
+main = "index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to call this proxy from the browser (localhost is always allowed).
+ALLOWED_ORIGINS = "https://skybrief-olive.vercel.app"
