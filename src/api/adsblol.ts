@@ -1,7 +1,23 @@
 import type { Aircraft, BBox } from '../types';
 import { RateLimitError, type FetchResult } from './opensky';
 
-const BASE = (import.meta.env.VITE_ADSB_URL as string | undefined) ?? '/api/adsb';
+/** A readsb-style feed (adsb.lol and adsb.fi share the same JSON format). */
+export interface AdsbFeed {
+  /** Proxy URL that takes ?lat=&lon=&radius= (NM). */
+  base: string;
+  /** Shown as "Data source" in the panel. */
+  name: string;
+}
+
+export const ADSB_LOL: AdsbFeed = {
+  base: (import.meta.env.VITE_ADSB_URL as string | undefined) ?? '/api/adsb',
+  name: 'adsb.lol',
+};
+
+export const ADSB_FI: AdsbFeed = {
+  base: (import.meta.env.VITE_ADSBFI_URL as string | undefined) ?? '/api/adsbfi',
+  name: 'adsb.fi',
+};
 export const MAX_RADIUS_NM = 250;
 
 const FT_TO_M = 0.3048;
@@ -14,6 +30,7 @@ interface AdsbAircraft {
   flight?: string;
   r?: string; // registration
   t?: string; // ICAO type code
+  desc?: string; // full type name (adsb.fi), e.g. AIRBUS A-320
   lat?: number;
   lon?: number;
   alt_baro?: number | 'ground';
@@ -64,21 +81,21 @@ function distanceNm(lat1: number, lon1: number, lat2: number, lon2: number): num
   return 2 * 3440.065 * Math.asin(Math.sqrt(a));
 }
 
-/** adsb.lol takes a point + radius, so query the circle around the box (capped at 250 NM). */
-export async function fetchAdsb(box: BBox, signal?: AbortSignal): Promise<FetchResult> {
+/** These feeds take a point + radius, so query the circle around the box (capped at 250 NM). */
+export async function fetchAdsb(feed: AdsbFeed, box: BBox, signal?: AbortSignal): Promise<FetchResult> {
   const lat = (box.lamin + box.lamax) / 2;
   const lon = (box.lomin + box.lomax) / 2;
   const radius = Math.min(MAX_RADIUS_NM, Math.max(5, distanceNm(lat, lon, box.lamax, box.lomax)));
 
-  const sep = BASE.includes('?') ? '&' : '?';
-  const res = await fetch(`${BASE}${sep}lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&radius=${Math.ceil(radius)}`, {
+  const sep = feed.base.includes('?') ? '&' : '?';
+  const res = await fetch(`${feed.base}${sep}lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&radius=${Math.ceil(radius)}`, {
     signal,
   });
   if (res.status === 429) {
     const retry = Number(res.headers.get('x-rate-limit-retry-after-seconds'));
     throw new RateLimitError(Number.isFinite(retry) && retry > 0 ? retry : 60);
   }
-  if (!res.ok) throw new Error(`adsb.lol request failed (${res.status})`);
+  if (!res.ok) throw new Error(`${feed.name} request failed (${res.status})`);
 
   const body = (await res.json()) as AdsbResponse;
   const nowSec = body.now / 1000;
@@ -94,6 +111,7 @@ export async function fetchAdsb(box: BBox, signal?: AbortSignal): Promise<FetchR
       originCountry: '',
       registration: a.r || null,
       typeCode: a.t || null,
+      typeName: a.desc || null,
       lat: a.lat,
       lon: a.lon,
       baroAltitude: baro,
@@ -104,7 +122,7 @@ export async function fetchAdsb(box: BBox, signal?: AbortSignal): Promise<FetchR
       onGround,
       squawk: a.squawk ?? null,
       lastContact: nowSec - (a.seen ?? 0),
-      dataSource: 'adsb.lol',
+      dataSource: feed.name,
       positionSource: positionSource(a.type),
       details: {
         ias: a.ias,

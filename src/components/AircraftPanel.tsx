@@ -134,7 +134,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
 
       <Section title="Aircraft">
         <Fact k="Registration" v={a.registration} />
-        <Fact k="Type" v={a.typeCode} />
+        <Fact k="Type" v={[a.typeCode, a.typeName].filter(Boolean).join(' · ') || null} />
         <Fact k="Category" v={d.category ? `${d.category} · ${CATEGORY[d.category] ?? 'other'}` : null} />
         <Fact k="ICAO address" v={a.icao24.toUpperCase()} />
         <Fact k="Squawk" v={a.squawk} />

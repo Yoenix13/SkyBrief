@@ -7,6 +7,8 @@ export interface Aircraft {
   /** Registration and ICAO type code (adsb.lol only). */
   registration?: string | null;
   typeCode?: string | null;
+  /** Full type name when the feed has it, e.g. "AIRBUS A-320". */
+  typeName?: string | null;
   lat: number;
   lon: number;
   /** Barometric altitude, metres. */

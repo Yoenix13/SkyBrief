@@ -1,14 +1,18 @@
 import type { BBox } from '../types';
 import { fetchStates, type FetchResult } from './opensky';
-import { fetchAdsb } from './adsblol';
+import { ADSB_FI, ADSB_LOL, fetchAdsb } from './adsblol';
 
 /**
  * Where live traffic comes from. Chosen at build time with VITE_DATA_SOURCE:
  *  - "opensky" (default): OpenSky Network. Works locally; OpenSky blocks cloud hosts.
- *  - "adsblol": adsb.lol. Used for the hosted site.
+ *  - "adsbfi": adsb.fi open data. 1 request/s per server, no daily cap: refreshes every 3 s.
+ *    Personal, non-commercial use only, and must credit adsb.fi.
+ *  - "adsblol": adsb.lol. About 500 requests/day per server, so it refreshes every 15 s.
  */
 export interface DataSource {
   attribution: string;
+  /** Poll interval in ms. */
+  refreshMs: number;
   /** Area to request for the visible map; null = whole world. */
   queryBox(view: BBox): BBox | null;
   fetch(box: BBox | null, signal?: AbortSignal): Promise<FetchResult>;
@@ -28,6 +32,7 @@ function padded(view: BBox): BBox {
 
 const openSky: DataSource = {
   attribution: 'Data <a href="https://opensky-network.org">OpenSky Network</a>',
+  refreshMs: 15_000,
   queryBox(view) {
     const box = padded(view);
     // OpenSky charges the same for a huge box as for the globe, so go global when zoomed far out.
@@ -37,13 +42,22 @@ const openSky: DataSource = {
   fetch: fetchStates,
 };
 
+const WORLD: BBox = { lamin: -90, lamax: 90, lomin: -180, lomax: 180 };
+
 const adsbLol: DataSource = {
   attribution: 'Data <a href="https://adsb.lol">adsb.lol</a> (ODbL)',
+  refreshMs: 15_000,
   queryBox: padded,
-  fetch(box, signal) {
-    return fetchAdsb(box ?? { lamin: -90, lamax: 90, lomin: -180, lomax: 180 }, signal);
-  },
+  fetch: (box, signal) => fetchAdsb(ADSB_LOL, box ?? WORLD, signal),
 };
 
-export const dataSource: DataSource =
-  import.meta.env.VITE_DATA_SOURCE === 'adsblol' ? adsbLol : openSky;
+const adsbFi: DataSource = {
+  attribution: 'Data <a href="https://adsb.fi">adsb.fi</a>',
+  refreshMs: 3_000,
+  queryBox: padded,
+  fetch: (box, signal) => fetchAdsb(ADSB_FI, box ?? WORLD, signal),
+};
+
+const SOURCES: Record<string, DataSource> = { opensky: openSky, adsblol: adsbLol, adsbfi: adsbFi };
+
+export const dataSource: DataSource = SOURCES[import.meta.env.VITE_DATA_SOURCE ?? ''] ?? openSky;
