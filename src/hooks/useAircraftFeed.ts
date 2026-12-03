@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchStates, RateLimitError } from '../api/opensky';
+import { RateLimitError } from '../api/opensky';
+import { dataSource } from '../api/source';
 import type { Aircraft, BBox, FeedStatus } from '../types';
 
 export const REFRESH_MS = 15_000;
@@ -24,24 +25,7 @@ const contains = (outer: BBox | null, inner: BBox) =>
     inner.lomax <= outer.lomax);
 
 /**
- * Pad the visible area so small pans don't need a refetch, and fall back to a global
- * query when zoomed far out (OpenSky charges the same for a huge box as for the globe).
- */
-function queryBoxFor(view: BBox): BBox | null {
-  const latPad = (view.lamax - view.lamin) * 0.25;
-  const lonPad = (view.lomax - view.lomin) * 0.25;
-  const box = {
-    lamin: Math.max(-90, view.lamin - latPad),
-    lamax: Math.min(90, view.lamax + latPad),
-    lomin: Math.max(-180, view.lomin - lonPad),
-    lomax: Math.min(180, view.lomax + lonPad),
-  };
-  const area = (box.lamax - box.lamin) * (box.lomax - box.lomin);
-  return area > 400 * 6 ? null : box;
-}
-
-/**
- * Polls OpenSky every 15 s for the current map view.
+ * Polls the live-traffic source (OpenSky or adsb.lol) every 15 s for the current map view.
  *  - setTimeout chain (not setInterval) so requests never overlap.
  *  - Refetches immediately if the user pans/zooms outside the last fetched area.
  *  - Pauses while the tab is hidden (saves API quota) and catches up on return.
@@ -83,11 +67,11 @@ export function useAircraftFeed() {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    const box = queryBoxFor(view);
+    const box = dataSource.queryBox(view);
     pendingBoxRef.current = box;
 
     try {
-      const { aircraft } = await fetchStates(box, ctrl.signal);
+      const { aircraft } = await dataSource.fetch(box, ctrl.signal);
       if (ctrl.signal.aborted) return;
       pendingBoxRef.current = undefined;
       fetchedBoxRef.current = box;

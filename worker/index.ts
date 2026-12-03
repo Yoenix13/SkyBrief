@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker: OpenSky proxy for the hosted site.
+ * Cloudflare Worker: OpenSky and adsb.lol proxy (a backup for the Vercel Functions).
  *
  * OpenSky blocks requests from AWS (where Vercel Functions run) and doesn't allow browsers
  * on other sites to read its API directly (CORS), so the deployed app fetches through this
@@ -10,6 +10,7 @@
  *   OPENSKY_CLIENT_ID, OPENSKY_CLIENT_SECRET
  */
 import { handleStates } from '../api/opensky/states/all.ts';
+import { handleAdsb } from '../api/adsb.ts';
 
 interface Env {
   ALLOWED_ORIGINS?: string; // comma-separated
@@ -33,11 +34,16 @@ export default {
     const cors = corsHeaders(request, env);
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (request.method !== 'GET' || url.pathname !== '/states/all') {
+    const routes: Record<string, () => Promise<Response>> = {
+      '/states/all': () => handleStates(request, env), // OpenSky
+      '/adsb': () => handleAdsb(request), // adsb.lol
+    };
+    const route = routes[url.pathname];
+    if (request.method !== 'GET' || !route) {
       return new Response('Not found', { status: 404, headers: cors });
     }
 
-    const res = await handleStates(request, env);
+    const res = await route();
     const headers = new Headers(res.headers);
     for (const [k, v] of Object.entries(cors)) headers.set(k, v);
     headers.set('Access-Control-Expose-Headers', 'x-rate-limit-remaining, x-rate-limit-retry-after-seconds');

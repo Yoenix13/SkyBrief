@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { dataSource } from '../api/source';
 
 /**
  * Dark basemap with no API key needed.
@@ -9,7 +10,7 @@ import L from 'leaflet';
  *     with a CSS filter (the `.basemap-inverted` class on the map container).
  */
 
-const OPENSKY = 'Data <a href="https://opensky-network.org">OpenSky Network</a>';
+const DATA = dataSource.attribution;
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas';
 
@@ -17,13 +18,13 @@ function primaryLayers(): L.TileLayer[] {
   const customUrl = import.meta.env.VITE_TILE_URL as string | undefined;
   if (customUrl) {
     const attribution = (import.meta.env.VITE_TILE_ATTRIBUTION as string | undefined) ?? '';
-    return [L.tileLayer(customUrl, { maxZoom: 19, attribution: [attribution, OPENSKY].filter(Boolean).join(' · ') })];
+    return [L.tileLayer(customUrl, { maxZoom: 19, attribution: [attribution, DATA].filter(Boolean).join(' · ') })];
   }
   return [
     L.tileLayer(`${ESRI}/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
       maxZoom: 19,
       maxNativeZoom: 16,
-      attribution: `Tiles &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, ${OSM} · ${OPENSKY}`,
+      attribution: `Tiles &copy; <a href="https://www.esri.com">Esri</a>, HERE, Garmin, ${OSM} · ${DATA}`,
     }),
     L.tileLayer(`${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, {
       maxZoom: 19,
@@ -36,7 +37,7 @@ function primaryLayers(): L.TileLayer[] {
 function fallbackLayer(): L.TileLayer {
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: `${OSM} · ${OPENSKY}`,
+    attribution: `${OSM} · ${DATA}`,
   });
 }
 

@@ -2,7 +2,11 @@
 export interface Aircraft {
   icao24: string;
   callsign: string | null;
+  /** Country of registration (OpenSky only; empty when unknown). */
   originCountry: string;
+  /** Registration and ICAO type code (adsb.lol only). */
+  registration?: string | null;
+  typeCode?: string | null;
   lat: number;
   lon: number;
   /** Barometric altitude, metres. */

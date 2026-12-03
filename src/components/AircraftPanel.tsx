@@ -44,8 +44,12 @@ export function AircraftPanel({ aircraft: a, live, onClose }: Props) {
           <h2 className="panel__callsign">{a.callsign ?? 'NO CALLSIGN'}</h2>
           <div className="panel__sub">
             <span className="mono">{a.icao24.toUpperCase()}</span>
-            <span className="sep">·</span>
-            {a.originCountry}
+            {[a.registration, a.typeCode, a.originCountry].filter(Boolean).map((part) => (
+              <span key={part}>
+                <span className="sep">·</span>
+                {part}
+              </span>
+            ))}
           </div>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Close details (Esc)">
