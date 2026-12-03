@@ -25,6 +25,7 @@ export default function App() {
     <div className="app">
       <MapView
         aircraft={feed.aircraft}
+        coverage={feed.coverage}
         selectedId={selectedId}
         onSelect={setSelectedId}
         onViewChange={feed.setView}

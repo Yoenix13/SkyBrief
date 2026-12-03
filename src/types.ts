@@ -32,4 +32,11 @@ export interface BBox {
   lomax: number;
 }
 
+/** Area a point-and-radius source (adsb.lol) actually covered. */
+export interface Coverage {
+  lat: number;
+  lon: number;
+  radiusNm: number;
+}
+
 export type FeedStatus = 'connecting' | 'live' | 'stale' | 'rate-limited' | 'error';

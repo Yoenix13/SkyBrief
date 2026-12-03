@@ -2,7 +2,7 @@ import type { Aircraft, BBox } from '../types';
 import { RateLimitError, type FetchResult } from './opensky';
 
 const BASE = (import.meta.env.VITE_ADSB_URL as string | undefined) ?? '/api/adsb';
-const MAX_RADIUS_NM = 250;
+export const MAX_RADIUS_NM = 250;
 
 const FT_TO_M = 0.3048;
 const KT_TO_MS = 0.514444;
@@ -84,5 +84,5 @@ export async function fetchAdsb(box: BBox, signal?: AbortSignal): Promise<FetchR
       lastContact: nowSec - (a.seen ?? 0),
     });
   }
-  return { time: Math.floor(nowSec), aircraft };
+  return { time: Math.floor(nowSec), aircraft, coverage: { lat, lon, radiusNm: Math.ceil(radius) } };
 }

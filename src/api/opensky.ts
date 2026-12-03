@@ -1,4 +1,4 @@
-import type { Aircraft, BBox } from '../types';
+import type { Aircraft, BBox, Coverage } from '../types';
 
 const BASE = (import.meta.env.VITE_OPENSKY_BASE as string | undefined) ?? '/api/opensky';
 
@@ -37,6 +37,8 @@ export class RateLimitError extends Error {
 export interface FetchResult {
   time: number;
   aircraft: Aircraft[];
+  /** Set when the source only covers a circle (adsb.lol); absent = the whole requested box. */
+  coverage?: Coverage;
 }
 
 export async function fetchStates(bbox: BBox | null, signal?: AbortSignal): Promise<FetchResult> {
