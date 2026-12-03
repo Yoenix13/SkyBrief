@@ -281,6 +281,7 @@ export function MapView({
   }, [userLocation]);
   useEffect(() => layerRef.current?.setLiveMotion(options.liveMotion), [options.liveMotion]);
   useEffect(() => layerRef.current?.setLabels(options.labels), [options.labels]);
+  useEffect(() => layerRef.current?.setTrails(options.trails), [options.trails]);
   useEffect(() => weatherRef.current?.setMode(options.wx, options.wxLevel), [options.wx, options.wxLevel]);
   useEffect(() => basemapRef.current?.(options.basemap), [options.basemap]);
 

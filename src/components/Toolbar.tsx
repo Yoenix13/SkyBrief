@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MODES, levelLabel, modeInfo, type WxLevel, type WxMode } from '../weather/modes';
 import type { BasemapKind } from '../map/basemap';
 import { Icon } from './icons';
@@ -8,12 +8,13 @@ export interface MapOptions {
   dayNight: boolean;
   liveMotion: boolean;
   labels: boolean;
+  trails: boolean;
   wx: WxMode;
   wxLevel: WxLevel;
   basemap: BasemapKind;
 }
 
-type Toggle = 'airports' | 'dayNight' | 'liveMotion' | 'labels';
+type Toggle = 'airports' | 'dayNight' | 'liveMotion' | 'labels' | 'trails';
 
 const KEY = 'skybrief:options';
 const DEFAULTS: MapOptions = {
@@ -21,6 +22,7 @@ const DEFAULTS: MapOptions = {
   dayNight: false,
   liveMotion: true,
   labels: true,
+  trails: false,
   wx: 'off',
   wxLevel: 'sfc',
   basemap: 'dark',
@@ -47,6 +49,8 @@ interface Props {
   onSet: <K extends keyof MapOptions>(k: K, v: MapOptions[K]) => void;
   onLocate: () => void;
   locating: 'idle' | 'busy' | 'error';
+  /** Extra tools after the weather menu (the traffic filter). */
+  children?: ReactNode;
 }
 
 const BUTTONS: { key: Toggle; label: string; hint: string; icon: string }[] = [
@@ -69,6 +73,12 @@ const BUTTONS: { key: Toggle; label: string; hint: string; icon: string }[] = [
     icon: 'M3 12h4l3-7 4 14 3-7h4',
   },
   {
+    key: 'trails',
+    label: 'Trails',
+    hint: 'Where every aircraft has flown since you opened the map (the selected one always shows its trail)',
+    icon: 'M4 19c3-1 4-4 6-7s4-4 6-4M16 8l4-4M18 4h2v2',
+  },
+  {
     key: 'labels',
     label: 'Labels',
     hint: 'Callsign labels when zoomed in',
@@ -78,7 +88,7 @@ const BUTTONS: { key: Toggle; label: string; hint: string; icon: string }[] = [
 
 const CLOUD = 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18zM9 21l1-2M13 21l1-2';
 
-export function Toolbar({ options, onToggle, onSet, onLocate, locating }: Props) {
+export function Toolbar({ options, onToggle, onSet, onLocate, locating, children }: Props) {
   const [menu, setMenu] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -161,6 +171,7 @@ export function Toolbar({ options, onToggle, onSet, onLocate, locating }: Props)
           </div>
         )}
       </div>
+      {children}
       {BUTTONS.map((b) => (
         <button
           key={b.key}

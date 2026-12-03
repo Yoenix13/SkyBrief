@@ -2,6 +2,7 @@ import L from 'leaflet';
 import type { Aircraft } from '../types';
 import { altitudeColor } from '../lib/units';
 import { SHAPE_SCALE, shapeFor, sprite } from './shapes';
+import { getTrail } from './trails';
 
 /**
  * Renders every aircraft onto ONE <canvas> overlay.
@@ -54,6 +55,7 @@ export class AircraftLayer extends L.Layer {
   private velY = new Float32Array(0);
   private liveMotion = false;
   private labels = true;
+  private allTrails = false;
   private motionTimer = 0;
 
   // Screen positions from the last draw, for hit-testing.
@@ -81,6 +83,12 @@ export class AircraftLayer extends L.Layer {
 
   setSelected(id: string | null) {
     this.selectedId = id;
+    this.requestDraw();
+  }
+
+  /** Trails behind every aircraft on screen (the selected one always has its trail). */
+  setTrails(on: boolean) {
+    this.allTrails = on;
     this.requestDraw();
   }
 
@@ -257,18 +265,32 @@ export class AircraftLayer extends L.Layer {
       const y = this.projY[i] + this.velY[i] * dt - tl.y;
       if (x > size.x + pad || y < -pad || y > size.y + pad) continue;
 
-      const a = this.aircraft[i];
       this.hitX[n] = x;
       this.hitY[n] = y;
       this.hitIdx[n] = i;
+      if (this.aircraft[i].icao24 === this.selectedId) selectedIdx = n;
       n++;
-      if (a.icao24 === this.selectedId) {
-        selectedIdx = n - 1;
-        continue; // drawn last, on top
-      }
-      this.drawPlane(a, x, y, s, half, dpr);
     }
     this.hitCount = n;
+
+    // Trails under the aircraft: faint for all (if on and not too many), bold for the selection.
+    if (this.allTrails && n <= 2500) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (let k = 0; k < n; k++) {
+        if (k === selectedIdx) continue;
+        const i = this.hitIdx[k];
+        this.drawTrail(this.aircraft[i], this.hitX[k], this.hitY[k], this.projX[i] - tl.x, worldPx, tl, false);
+      }
+    }
+    if (selectedIdx >= 0) {
+      const i = this.hitIdx[selectedIdx];
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.drawTrail(this.aircraft[i], this.hitX[selectedIdx], this.hitY[selectedIdx], this.projX[i] - tl.x, worldPx, tl, true);
+    }
+
+    for (let k = 0; k < n; k++) {
+      if (k !== selectedIdx) this.drawPlane(this.aircraft[this.hitIdx[k]], this.hitX[k], this.hitY[k], s, half, dpr);
+    }
 
     const showLabels = this.labels && zoom >= LABEL_MIN_ZOOM && n <= LABEL_MAX_COUNT;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -290,6 +312,52 @@ export class AircraftLayer extends L.Layer {
       const x = this.hitX[selectedIdx];
       const y = this.hitY[selectedIdx];
       this.drawSelection(a, x, y, s, dpr);
+    }
+  }
+
+  /**
+   * Trail from recorded positions to where the aircraft is drawn now. `x0` is the aircraft's
+   * unwrapped screen x, so the trail follows it onto whichever world copy is in view.
+   */
+  private drawTrail(a: Aircraft, x: number, y: number, x0: number, worldPx: number, tl: L.Point, bold: boolean) {
+    const t = getTrail(a.icao24);
+    if (!t || t.pts.length < 4) return;
+    const ctx = this.ctx;
+    const shift = Math.round((x - x0) / worldPx) * worldPx; // which world copy, ignoring live motion
+    const pts = t.pts;
+    const sx = (k: number) => pts[k] * worldPx - tl.x + shift;
+    const sy = (k: number) => pts[k + 1] * worldPx - tl.y;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (!bold) {
+      ctx.beginPath();
+      ctx.moveTo(sx(0), sy(0));
+      for (let k = 4; k < pts.length; k += 4) ctx.lineTo(sx(k), sy(k));
+      ctx.lineTo(x, y);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = altitudeColor(a.baroAltitude, a.onGround);
+      ctx.globalAlpha = 0.4;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    // Selected: dark casing, then each segment coloured by the altitude flown there.
+    ctx.beginPath();
+    ctx.moveTo(sx(0), sy(0));
+    for (let k = 4; k < pts.length; k += 4) ctx.lineTo(sx(k), sy(k));
+    ctx.lineTo(x, y);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(3,6,12,0.6)';
+    ctx.stroke();
+    ctx.lineWidth = 2.6;
+    for (let k = 0; k < pts.length; k += 4) {
+      const last = k + 4 >= pts.length;
+      const alt = pts[k + 2];
+      ctx.beginPath();
+      ctx.moveTo(sx(k), sy(k));
+      ctx.lineTo(last ? x : sx(k + 4), last ? y : sy(k + 4));
+      ctx.strokeStyle = altitudeColor(alt === alt ? alt : null, alt === 0);
+      ctx.stroke();
     }
   }
 

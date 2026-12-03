@@ -6,6 +6,8 @@ import { Logo } from './Logo';
 
 interface Props {
   count: number;
+  /** Before filtering; equal to count when no filter is on. */
+  total: number;
   status: FeedStatus;
   updatedAt: number | null;
   nextAt: number | null;
@@ -23,7 +25,7 @@ const STATUS_LABEL: Record<FeedStatus, string> = {
   error: 'NO DATA',
 };
 
-export const Hud = memo(function Hud({ count, status, updatedAt, nextAt, areas, complete, error }: Props) {
+export const Hud = memo(function Hud({ count, total, status, updatedAt, nextAt, areas, complete, error }: Props) {
   return (
     <>
       <div className="hud glass">
@@ -34,7 +36,10 @@ export const Hud = memo(function Hud({ count, status, updatedAt, nextAt, areas, 
           </span>
         </div>
         <div className="hud__divider" />
-        <Readout label="Traffic" value={count.toLocaleString('en-US')} />
+        <Readout
+          label={count === total ? 'Traffic' : 'Filtered'}
+          value={count === total ? count.toLocaleString('en-US') : `${count.toLocaleString('en-US')}/${total.toLocaleString('en-US')}`}
+        />
         <div className="hud__divider" />
         <Clocks updatedAt={updatedAt} nextAt={nextAt} areas={areas} complete={complete} />
         <div className="hud__divider" />

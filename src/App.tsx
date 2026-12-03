@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapView, type MapFocus, type UserLocation } from './components/MapView';
 import { AircraftPanel } from './components/AircraftPanel';
 import { AirportPanel } from './components/AirportPanel';
@@ -7,6 +7,9 @@ import { Hud } from './components/Hud';
 import { Toolbar, useMapOptions } from './components/Toolbar';
 import { SearchBox, type SearchPick } from './components/SearchBox';
 import { WeatherLegend } from './components/WeatherLegend';
+import { FilterMenu, useTrafficFilter } from './components/FilterMenu';
+import { applyFilter } from './lib/filters';
+import { recordTrails } from './map/trails';
 import { useAircraftFeed } from './hooks/useAircraftFeed';
 import { useRoute } from './api/routes';
 import type { Airport } from './data/airports';
@@ -14,6 +17,10 @@ import type { Aircraft, Selection } from './types';
 
 export default function App() {
   const feed = useAircraftFeed();
+  const [filter, setFilter] = useTrafficFilter();
+  const shown = useMemo(() => applyFilter(feed.aircraft, filter), [feed.aircraft, filter]);
+  // Trails are recorded for every aircraft, filtered or not.
+  useEffect(() => recordTrails(feed.aircraft), [feed.aircraft]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -81,7 +88,7 @@ export default function App() {
   return (
     <div className="app">
       <MapView
-        aircraft={feed.aircraft}
+        aircraft={shown}
         coverage={feed.coverage}
         selection={selection}
         selected={selected}
@@ -93,7 +100,8 @@ export default function App() {
         onViewChange={feed.setView}
       />
       <Hud
-        count={feed.aircraft.length}
+        count={shown.length}
+        total={feed.aircraft.length}
         status={feed.status}
         updatedAt={feed.updatedAt}
         nextAt={feed.nextAt}
@@ -102,7 +110,9 @@ export default function App() {
         error={feed.error}
       />
       <SearchBox aircraft={feed.aircraft} onPick={onSearch} />
-      <Toolbar options={options} onToggle={toggle} onSet={set} onLocate={locate} locating={locating} />
+      <Toolbar options={options} onToggle={toggle} onSet={set} onLocate={locate} locating={locating}>
+        <FilterMenu filter={filter} onChange={setFilter} shown={shown.length} total={feed.aircraft.length} />
+      </Toolbar>
       {options.wx !== 'off' && (
         <WeatherLegend mode={options.wx} level={options.wxLevel} onLevel={(l) => set('wxLevel', l)} onClose={() => set('wx', 'off')} />
       )}
