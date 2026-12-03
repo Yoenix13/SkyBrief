@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RateLimitError } from '../api/opensky';
 import { dataSource } from '../api/source';
-import type { Aircraft, BBox, Coverage, FeedStatus } from '../types';
+import type { Aircraft, BBox, CoverageInfo, FeedStatus } from '../types';
+import { useTiledFeed } from './useTiledFeed';
 
 /** How often to poll: depends on the source's rate limit (3 s for adsb.fi, 15 s otherwise). */
 export const REFRESH_MS = dataSource.refreshMs;
@@ -10,7 +11,8 @@ const VIEW_DEBOUNCE_MS = 400;
 
 export interface FeedState {
   aircraft: Aircraft[];
-  coverage: Coverage | null;
+  coverage: CoverageInfo | null;
+  areas: number;
   status: FeedStatus;
   /** Wall-clock ms of the last successful update. */
   updatedAt: number | null;
@@ -33,10 +35,11 @@ const contains = (outer: BBox | null, inner: BBox) =>
  *  - Pauses while the tab is hidden (saves API quota) and catches up on return.
  *  - Honours 429 Retry-After and backs off exponentially on other errors.
  */
-export function useAircraftFeed() {
+function useBoxFeed() {
   const [state, setState] = useState<FeedState>({
     aircraft: [],
     coverage: null,
+    areas: 0,
     status: 'connecting',
     updatedAt: null,
     nextAt: null,
@@ -74,7 +77,7 @@ export function useAircraftFeed() {
     pendingBoxRef.current = box;
 
     try {
-      const { aircraft, coverage } = await dataSource.fetch(box, ctrl.signal);
+      const { aircraft } = await dataSource.fetch(box, ctrl.signal);
       if (ctrl.signal.aborted) return;
       pendingBoxRef.current = undefined;
       fetchedBoxRef.current = box;
@@ -83,7 +86,6 @@ export function useAircraftFeed() {
       setState((s) => ({
         ...s,
         aircraft,
-        coverage: coverage ?? null,
         status: 'live',
         updatedAt: Date.now(),
         error: null,
@@ -142,3 +144,12 @@ export function useAircraftFeed() {
 
   return { ...state, setView };
 }
+
+/**
+ * Live traffic for the map view. Circle-based sources (adsb.fi, adsb.lol) cover the view with
+ * several circles (useTiledFeed); box-based sources (OpenSky) take the whole view at once.
+ * The choice is fixed at build time, so the hook order never changes.
+ */
+export const useAircraftFeed: () => FeedState & { setView: (v: BBox) => void } = dataSource.circle
+  ? useTiledFeed
+  : useBoxFeed;

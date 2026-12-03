@@ -98,6 +98,8 @@ export default function App() {
         status={feed.status}
         updatedAt={feed.updatedAt}
         nextAt={feed.nextAt}
+        areas={feed.areas}
+        complete={feed.coverage?.complete ?? true}
         error={feed.error}
       />
       <SearchBox aircraft={feed.aircraft} onPick={onSearch} />

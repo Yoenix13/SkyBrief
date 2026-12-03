@@ -10,7 +10,7 @@ import { ensureSmall, loadMajorAirports, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
 import { MapInfo } from './MapInfo';
-import type { Aircraft, BBox, Coverage, Selection } from '../types';
+import type { Aircraft, BBox, CoverageInfo, Selection } from '../types';
 
 /** A request to move the map; `seq` changes for every request, even to the same place. */
 export interface MapFocus {
@@ -28,8 +28,8 @@ export interface UserLocation {
 
 interface Props {
   aircraft: Aircraft[];
-  /** Circle the data covers (adsb.fi / adsb.lol), drawn as a ring; null = the whole view. */
-  coverage: Coverage | null;
+  /** Which part of the view has live data; null = the whole view (box-based sources). */
+  coverage: CoverageInfo | null;
   selection: Selection | null;
   /** The selected aircraft and its route, for the route lines. */
   selected: Aircraft | null;
@@ -72,16 +72,6 @@ function toBBox(map: L.Map): BBox {
  * Owns the Leaflet map imperatively. React only pushes data in via the layer's setters,
  * so a 15-second data refresh never re-creates the map or touches tile layers.
  */
-const NM_TO_M = 1852;
-
-/** True when part of the visible map lies outside the covered circle. */
-function viewExceeds(map: L.Map, c: Coverage): boolean {
-  const b = map.getBounds();
-  const r = c.radiusNm * NM_TO_M * 1.02;
-  return [b.getNorthWest(), b.getNorthEast(), b.getSouthWest(), b.getSouthEast()].some(
-    (corner) => map.distance(corner, [c.lat, c.lon]) > r,
-  );
-}
 
 /** Points along the great circle between two positions, so long routes curve correctly. */
 function greatCircle(a: L.LatLngTuple, b: L.LatLngTuple, steps = 64): L.LatLngTuple[] {
@@ -131,14 +121,10 @@ export function MapView({
   const airportsOn = useRef(options.airports);
   airportsOn.current = options.airports;
   const mapRef = useRef<L.Map | null>(null);
-  const ringRef = useRef<L.Circle | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
   const weatherRef = useRef<WeatherRadar | null>(null);
   const radarCb = useRef(onRadarTime);
   radarCb.current = onRadarTime;
-  const coverageRef = useRef(coverage);
-  coverageRef.current = coverage;
-  const [outsideCoverage, setOutsideCoverage] = useState(false);
   const callbacks = useRef({ onPick, onViewChange });
   callbacks.current = { onPick, onViewChange };
 
@@ -210,10 +196,6 @@ export function MapView({
       localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }));
     };
     map.on('moveend', emitView);
-    map.on('moveend', () => {
-      const c = coverageRef.current;
-      setOutsideCoverage(!!c && viewExceeds(map, c));
-    });
     emitView();
 
     return () => {
@@ -227,7 +209,6 @@ export function MapView({
       routeRef.current = null;
       layerRef.current = null;
       mapRef.current = null;
-      ringRef.current = null;
     };
   }, []);
 
@@ -312,39 +293,13 @@ export function MapView({
     }
   }, [selected?.icao24, selected?.lat, selected?.lon, route]);
 
-  // Dashed ring around the area the data covers, plus a hint when the view goes beyond it.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (!coverage) {
-      ringRef.current?.remove();
-      ringRef.current = null;
-      setOutsideCoverage(false);
-      return;
-    }
-    const center: L.LatLngExpression = [coverage.lat, coverage.lon];
-    const radius = coverage.radiusNm * NM_TO_M;
-    if (ringRef.current) ringRef.current.setLatLng(center).setRadius(radius);
-    else
-      ringRef.current = L.circle(center, {
-        radius,
-        interactive: false,
-        color: '#36e3c4',
-        opacity: 0.55,
-        weight: 1.5,
-        dashArray: '6 8',
-        fill: false,
-      }).addTo(map);
-    setOutsideCoverage(viewExceeds(map, coverage));
-  }, [coverage]);
-
   return (
     <>
       <div ref={containerRef} className="map" role="application" aria-label="Live air traffic map" />
       {map && <MapInfo map={map} zoom={zoom} />}
-      {outsideCoverage && coverage && (
+      {coverage && !coverage.complete && (
         <div className="coverage-hint glass" role="status">
-          Showing traffic within {coverage.radiusNm} NM of the map centre · zoom in or pan to look elsewhere
+          Zoomed out too far to load every flight: showing traffic around the map centre · zoom in to see all
         </div>
       )}
     </>

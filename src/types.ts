@@ -9,6 +9,8 @@ export interface Aircraft {
   typeCode?: string | null;
   /** Full type name when the feed has it, e.g. "AIRBUS A-320". */
   typeName?: string | null;
+  /** Flagged as military in the feed's aircraft database. */
+  military?: boolean;
   lat: number;
   lon: number;
   /** Barometric altitude, metres. */
@@ -62,6 +64,13 @@ export interface Coverage {
   lat: number;
   lon: number;
   radiusNm: number;
+}
+
+/** Which part of the view has live data (sources that answer per circle). */
+export interface CoverageInfo {
+  circles: Coverage[];
+  /** False when the view is too large to cover: only the area nearest the centre has traffic. */
+  complete: boolean;
 }
 
 export type FeedStatus = 'connecting' | 'live' | 'stale' | 'rate-limited' | 'error';

@@ -1,6 +1,6 @@
 import type { BBox } from '../types';
 import { fetchStates, type FetchResult } from './opensky';
-import { ADSB_FI, ADSB_LOL, fetchAdsb } from './adsblol';
+import { ADSB_FI, ADSB_LOL, fetchAdsb, fetchAdsbCircle } from './adsblol';
 
 /**
  * Where live traffic comes from. Chosen at build time with VITE_DATA_SOURCE:
@@ -16,6 +16,14 @@ export interface DataSource {
   /** Area to request for the visible map; null = whole world. */
   queryBox(view: BBox): BBox | null;
   fetch(box: BBox | null, signal?: AbortSignal): Promise<FetchResult>;
+  /**
+   * Sources that answer for a circle around a point: the app covers the whole view with
+   * several circles, one request every `gapMs`, instead of a single box.
+   */
+  circle?: {
+    gapMs: number;
+    fetch(lat: number, lon: number, radiusNm: number, signal?: AbortSignal): Promise<FetchResult>;
+  };
 }
 
 /** Pad the visible area so small pans don't need a refetch. */
@@ -49,6 +57,8 @@ const adsbLol: DataSource = {
   refreshMs: 15_000,
   queryBox: padded,
   fetch: (box, signal) => fetchAdsb(ADSB_LOL, box ?? WORLD, signal),
+  // ~500 requests a day: one circle every 15 s at most.
+  circle: { gapMs: 15_000, fetch: (lat, lon, r, signal) => fetchAdsbCircle(ADSB_LOL, lat, lon, r, signal) },
 };
 
 const adsbFi: DataSource = {
@@ -56,6 +66,8 @@ const adsbFi: DataSource = {
   refreshMs: 3_000,
   queryBox: padded,
   fetch: (box, signal) => fetchAdsb(ADSB_FI, box ?? WORLD, signal),
+  // 1 request per second per IP: stay just under it.
+  circle: { gapMs: 1_150, fetch: (lat, lon, r, signal) => fetchAdsbCircle(ADSB_FI, lat, lon, r, signal) },
 };
 
 const SOURCES: Record<string, DataSource> = { opensky: openSky, adsblol: adsbLol, adsbfi: adsbFi };
