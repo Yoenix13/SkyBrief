@@ -65,3 +65,9 @@ export interface Coverage {
 }
 
 export type FeedStatus = 'connecting' | 'live' | 'stale' | 'rate-limited' | 'error';
+
+/** What the side panel shows: an aircraft, an airport, or a briefing for any point on Earth. */
+export type Selection =
+  | { kind: 'aircraft'; id: string }
+  | { kind: 'airport'; airport: import('./data/airports').Airport }
+  | { kind: 'point'; lat: number; lon: number; source: 'map' | 'gps' | 'search'; name?: string };

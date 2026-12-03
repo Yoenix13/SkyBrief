@@ -12,6 +12,7 @@
 import { handleStates } from '../api/opensky/states/all.ts';
 import { handleAdsb } from '../api/adsb.ts';
 import { handleAdsbFi } from '../api/adsbfi.ts';
+import { handleMetar } from '../api/metar.ts';
 
 interface Env {
   ALLOWED_ORIGINS?: string; // comma-separated
@@ -39,6 +40,7 @@ export default {
       '/states/all': () => handleStates(request, env), // OpenSky
       '/adsb': () => handleAdsb(request), // adsb.lol
       '/adsbfi': () => handleAdsbFi(request), // adsb.fi
+      '/metar': () => handleMetar(request), // aviationweather.gov
     };
     const route = routes[url.pathname];
     if (request.method !== 'GET' || !route) {

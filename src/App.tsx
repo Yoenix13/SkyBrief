@@ -1,15 +1,23 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { MapView } from './components/MapView';
+import { MapView, type MapFocus, type UserLocation } from './components/MapView';
 import { AircraftPanel } from './components/AircraftPanel';
+import { AirportPanel } from './components/AirportPanel';
+import { PointPanel } from './components/PointPanel';
 import { Hud } from './components/Hud';
 import { Toolbar, useMapOptions } from './components/Toolbar';
+import { SearchBox, type SearchPick } from './components/SearchBox';
 import { useAircraftFeed } from './hooks/useAircraftFeed';
 import { useRoute } from './api/routes';
-import type { Aircraft } from './types';
+import type { Airport } from './data/airports';
+import type { Aircraft, Selection } from './types';
 
 export default function App() {
   const feed = useAircraftFeed();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [locating, setLocating] = useState<'idle' | 'busy' | 'error'>('idle');
+  const selectedId = selection?.kind === 'aircraft' ? selection.id : null;
 
   // Remember the last known state of the selection so the panel survives the aircraft
   // briefly dropping out of the feed (coverage gaps are common at low altitude).
@@ -21,22 +29,68 @@ export default function App() {
   if (live) lastKnown.current = live;
   const selected = selectedId && lastKnown.current?.icao24 === selectedId ? lastKnown.current : null;
 
-  const close = useCallback(() => setSelectedId(null), []);
+  const close = useCallback(() => setSelection(null), []);
   const route = useRoute(selected?.callsign ?? null);
   const { options, toggle } = useMapOptions();
   const [radarTime, setRadarTime] = useState<number | null>(null);
+
+  const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
+    setFocus((f) => ({ lat, lon, zoom, seq: (f?.seq ?? 0) + 1 }));
+  }, []);
+
+  const selectAircraft = useCallback((id: string) => setSelection({ kind: 'aircraft', id }), []);
+  const selectAirport = useCallback(
+    (airport: Airport) => {
+      setSelection({ kind: 'airport', airport });
+      flyTo(airport.lat, airport.lon, airport.type <= 1 ? 10 : 12);
+    },
+    [flyTo],
+  );
+
+  const onSearch = useCallback(
+    (p: SearchPick) => {
+      if (p.kind === 'aircraft') {
+        setSelection({ kind: 'aircraft', id: p.aircraft.icao24 });
+        flyTo(p.aircraft.lat, p.aircraft.lon, 9);
+      } else if (p.kind === 'airport') selectAirport(p.airport);
+      else {
+        const { lat, lon, name } = p.place;
+        setSelection({ kind: 'point', lat, lon, source: 'search', name });
+        flyTo(lat, lon, 10);
+      }
+    },
+    [flyTo, selectAirport],
+  );
+
+  const locate = useCallback(() => {
+    if (!('geolocation' in navigator)) return setLocating('error');
+    setLocating('busy');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+        setUserLocation({ lat, lon, accuracyM: accuracy });
+        setSelection({ kind: 'point', lat, lon, source: 'gps' });
+        flyTo(lat, lon, 9);
+        setLocating('idle');
+      },
+      () => setLocating('error'),
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
+    );
+  }, [flyTo]);
 
   return (
     <div className="app">
       <MapView
         aircraft={feed.aircraft}
         coverage={feed.coverage}
-        selectedId={selectedId}
+        selection={selection}
         selected={selected}
         route={route.status === 'done' ? route.route : null}
         options={options}
+        focus={focus}
+        userLocation={userLocation}
         onRadarTime={setRadarTime}
-        onSelect={setSelectedId}
+        onPick={setSelection}
         onViewChange={feed.setView}
       />
       <Hud
@@ -46,9 +100,32 @@ export default function App() {
         nextAt={feed.nextAt}
         error={feed.error}
       />
-      <Toolbar options={options} onToggle={toggle} radarTime={radarTime} />
+      <SearchBox aircraft={feed.aircraft} onPick={onSearch} />
+      <Toolbar options={options} onToggle={toggle} radarTime={radarTime} onLocate={locate} locating={locating} />
       {selected && (
         <AircraftPanel key={selected.icao24} aircraft={selected} route={route} live={!!live} onClose={close} />
+      )}
+      {selection?.kind === 'airport' && (
+        <AirportPanel
+          key={selection.airport.ident}
+          airport={selection.airport}
+          aircraft={feed.aircraft}
+          onSelectAircraft={selectAircraft}
+          onClose={close}
+        />
+      )}
+      {selection?.kind === 'point' && (
+        <PointPanel
+          key={`${selection.lat},${selection.lon}`}
+          lat={selection.lat}
+          lon={selection.lon}
+          source={selection.source}
+          name={selection.name}
+          aircraft={feed.aircraft}
+          onSelectAircraft={selectAircraft}
+          onSelectAirport={selectAirport}
+          onClose={close}
+        />
       )}
     </div>
   );

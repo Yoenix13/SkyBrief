@@ -10,6 +10,17 @@ or [adsb.lol](https://adsb.lol) (every 15 seconds).
 - Click an aircraft → side panel with callsign, altitude / flight level, ground speed, heading and vertical speed
   (plus squawk, with an alert for 7500/7600/7700), and a 3-minute projected track on the map
 - Callsign labels at close zoom, hover tooltip, `Esc` closes the panel, bottom sheet on phones
+- **Every airport in the world** (~49,000 from OurAirports): major airports at once, small airfields
+  as you zoom in. Click one for its METAR / TAF and flight category (VFR, MVFR, IFR, LIFR), the best
+  runway for the current wind with head/crosswind, runways, frequencies, traffic nearby, winds
+  aloft, local time, sunrise / sunset, and links to charts
+- **Click anywhere** (any city, country or patch of ocean) for a location briefing: place name, model
+  weather (wind, gusts, visibility, cloud layers, freezing level, convection, icing risk), winds
+  aloft from 5,000 ft to FL340, the nearest airports and weather report, traffic overhead, daylight
+  and country facts
+- **Search** airports (ICAO, IATA, name), cities and places, and flights in view; press `/`
+- **Locate me**, a **day / night** overlay, weather radar, live motion between updates
+- Zoom level readout with +/−, a scale bar in NM and km, and the coordinates under the cursor
 
 ## Run it
 
@@ -65,21 +76,44 @@ On other static hosts, serve `/api/opensky/states/all` from your own backend, or
 api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
-worker/                      Both proxies as a Cloudflare Worker, with CORS (backup)
+api/metar.ts                 METAR / TAF proxy to aviationweather.gov (no CORS there); a Vercel Function
+worker/                      The same proxies as a Cloudflare Worker, with CORS (backup)
+scripts/build-airports.mjs   Turns OurAirports CSVs into public/data (npm run data:airports)
+public/data/                 airports.json (major), airports-small.json, ap/<country>.json (runways, frequencies)
 server/openskyProxy.ts       Vite plugin that runs the same proxy in dev / preview
 src/
-  main.tsx, App.tsx          Entry + top-level state (selected aircraft, last-known fallback)
-  types.ts                   Aircraft, BBox, FeedStatus
+  main.tsx, App.tsx          Entry + top-level state (selection: aircraft / airport / point; search; locate)
+  types.ts                   Aircraft, BBox, FeedStatus, Selection
   api/source.ts              Picks the data source (VITE_DATA_SOURCE)
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   api/adsblol.ts             fetch + parse adsb.fi / adsb.lol (point + radius), converted to the same units
-  hooks/useAircraftFeed.ts   15 s polling for the current view (no overlap, backoff, pauses when tab hidden)
+  api/metar.ts               METAR + TAF client, flight category, ceiling
+  api/place.ts               Open-Meteo weather + winds aloft, place search; BigDataCloud reverse geocoding
+  data/airports.ts           Airport loading (tiered), search, nearest airports, distance / bearing
+  hooks/useAsync.ts          Load-on-key-change with abort, for the briefing panels
+  hooks/useAircraftFeed.ts   Polling for the current view (3 s adsb.fi, 15 s otherwise) (no overlap, backoff, pauses when tab hidden)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
   map/basemap.ts             Dark basemap (Esri, no key) with OpenStreetMap fallback; VITE_TILE_URL to override
   map/AircraftLayer.ts       Custom Leaflet layer: draws every aircraft on one canvas, hit-tests clicks
-  components/MapView.tsx     Creates the Leaflet map once; pushes data into the layer
+  map/AirportLayer.ts        ~49,000 airports on one canvas (pre-projected), zoom tiers, label collision
+  map/terminator.ts          Day / night shading from the sun's position
+  map/weather.ts             RainViewer precipitation radar
+  components/MapView.tsx     Creates the Leaflet map once; decides what a click means (aircraft, airport, point)
+  components/MapInfo.tsx     Zoom level, NM scale bar, cursor coordinates
+  components/SearchBox.tsx   Airports, places and flights in one box
   components/AircraftPanel.tsx  Selected-aircraft instruments
+  components/AirportPanel.tsx   Airport briefing; PointPanel.tsx: briefing for any point
+  components/briefing.tsx    METAR block, runway wind, winds aloft, traffic list, sun and time
   components/Hud.tsx         Top status bar + altitude legend
   lib/units.ts               m→ft, m/s→kt/fpm, FL, heading format, altitude colours
   styles.css                 Glass-cockpit theme
 ```
+
+## Data sources and credits
+
+Traffic: adsb.fi (personal, non-commercial use). Airports: [OurAirports](https://ourairports.com/data/)
+(public domain). METAR / TAF: [aviationweather.gov](https://aviationweather.gov). Model weather and
+place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use). Reverse geocoding:
+[BigDataCloud](https://www.bigdatacloud.com). Radar: RainViewer. Map: Esri / OpenStreetMap.
+
+**Not for navigation.** SkyBrief is an awareness tool, not an approved source of flight information.
