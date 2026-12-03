@@ -1,4 +1,4 @@
-import type { Aircraft, BBox } from '../types';
+import type { Aircraft, BBox, Coverage } from '../types';
 
 const BASE = (import.meta.env.VITE_OPENSKY_BASE as string | undefined) ?? '/api/opensky';
 
@@ -37,6 +37,8 @@ export class RateLimitError extends Error {
 export interface FetchResult {
   time: number;
   aircraft: Aircraft[];
+  /** Set when the source only covers a circle (adsb.lol); absent = the whole requested box. */
+  coverage?: Coverage;
 }
 
 export async function fetchStates(bbox: BBox | null, signal?: AbortSignal): Promise<FetchResult> {
@@ -56,6 +58,8 @@ export async function fetchStates(bbox: BBox | null, signal?: AbortSignal): Prom
   const body = (await res.json()) as StatesResponse;
   return { time: body.time, aircraft: parseStates(body.states ?? []) };
 }
+
+const OPENSKY_POSITION_SOURCE: Record<number, string> = { 0: 'ADS-B', 1: 'ASTERIX', 2: 'MLAT', 3: 'FLARM' };
 
 function parseStates(states: StateVector[]): Aircraft[] {
   const out: Aircraft[] = [];
@@ -78,6 +82,8 @@ function parseStates(states: StateVector[]): Aircraft[] {
       verticalRate: s[11],
       geoAltitude: s[13],
       squawk: s[14],
+      dataSource: 'OpenSky Network',
+      positionSource: OPENSKY_POSITION_SOURCE[s[16]] ?? null,
     });
   }
   return out;

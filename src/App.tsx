@@ -2,7 +2,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { MapView } from './components/MapView';
 import { AircraftPanel } from './components/AircraftPanel';
 import { Hud } from './components/Hud';
+import { Toolbar, useMapOptions } from './components/Toolbar';
 import { useAircraftFeed } from './hooks/useAircraftFeed';
+import { useRoute } from './api/routes';
 import type { Aircraft } from './types';
 
 export default function App() {
@@ -20,12 +22,20 @@ export default function App() {
   const selected = selectedId && lastKnown.current?.icao24 === selectedId ? lastKnown.current : null;
 
   const close = useCallback(() => setSelectedId(null), []);
+  const route = useRoute(selected?.callsign ?? null);
+  const { options, toggle } = useMapOptions();
+  const [radarTime, setRadarTime] = useState<number | null>(null);
 
   return (
     <div className="app">
       <MapView
         aircraft={feed.aircraft}
+        coverage={feed.coverage}
         selectedId={selectedId}
+        selected={selected}
+        route={route.status === 'done' ? route.route : null}
+        options={options}
+        onRadarTime={setRadarTime}
         onSelect={setSelectedId}
         onViewChange={feed.setView}
       />
@@ -36,7 +46,10 @@ export default function App() {
         nextAt={feed.nextAt}
         error={feed.error}
       />
-      {selected && <AircraftPanel key={selected.icao24} aircraft={selected} live={!!live} onClose={close} />}
+      <Toolbar options={options} onToggle={toggle} radarTime={radarTime} />
+      {selected && (
+        <AircraftPanel key={selected.icao24} aircraft={selected} route={route} live={!!live} onClose={close} />
+      )}
     </div>
   );
 }

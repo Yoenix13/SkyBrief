@@ -2,7 +2,7 @@ import type { Aircraft, BBox } from '../types';
 import { RateLimitError, type FetchResult } from './opensky';
 
 const BASE = (import.meta.env.VITE_ADSB_URL as string | undefined) ?? '/api/adsb';
-const MAX_RADIUS_NM = 250;
+export const MAX_RADIUS_NM = 250;
 
 const FT_TO_M = 0.3048;
 const KT_TO_MS = 0.514444;
@@ -25,6 +25,28 @@ interface AdsbAircraft {
   geom_rate?: number;
   squawk?: string;
   seen?: number;
+  type?: string; // how the position was obtained, e.g. adsb_icao, mlat, tisb_icao
+  category?: string;
+  ias?: number;
+  tas?: number;
+  mach?: number;
+  wd?: number;
+  ws?: number;
+  oat?: number;
+  tat?: number;
+  mag_heading?: number;
+  nav_altitude_mcp?: number;
+  nav_qnh?: number;
+}
+
+function positionSource(type: string | undefined): string | null {
+  if (!type) return null;
+  if (type.startsWith('adsb')) return 'ADS-B';
+  if (type.startsWith('adsr')) return 'ADS-R';
+  if (type.startsWith('tisb')) return 'TIS-B';
+  if (type === 'mlat') return 'MLAT';
+  if (type === 'mode_s') return 'Mode S';
+  return type;
 }
 
 interface AdsbResponse {
@@ -82,7 +104,23 @@ export async function fetchAdsb(box: BBox, signal?: AbortSignal): Promise<FetchR
       onGround,
       squawk: a.squawk ?? null,
       lastContact: nowSec - (a.seen ?? 0),
+      dataSource: 'adsb.lol',
+      positionSource: positionSource(a.type),
+      details: {
+        ias: a.ias,
+        tas: a.tas,
+        mach: a.mach,
+        windDir: a.wd,
+        windSpeed: a.ws,
+        oat: a.oat,
+        tat: a.tat,
+        trueHeading: a.true_heading,
+        magHeading: a.mag_heading,
+        selectedAltitude: a.nav_altitude_mcp,
+        qnh: a.nav_qnh,
+        category: a.category,
+      },
     });
   }
-  return { time: Math.floor(nowSec), aircraft };
+  return { time: Math.floor(nowSec), aircraft, coverage: { lat, lon, radiusNm: Math.ceil(radius) } };
 }

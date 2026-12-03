@@ -74,6 +74,12 @@ export class AircraftLayer extends L.Layer {
   private projZoom = -1;
   private projX = new Float64Array(0);
   private projY = new Float64Array(0);
+  // Velocity in world pixels per second at projZoom, for smooth "live" motion.
+  private velX = new Float32Array(0);
+  private velY = new Float32Array(0);
+  private liveMotion = false;
+  private labels = true;
+  private motionTimer = 0;
 
   // Screen positions from the last draw, for hit-testing.
   private hitX = new Float32Array(0);
@@ -97,6 +103,22 @@ export class AircraftLayer extends L.Layer {
     this.requestDraw();
   }
 
+  setLabels(on: boolean) {
+    this.labels = on;
+    this.requestDraw();
+  }
+
+  /**
+   * Live motion: between feed updates, move each airborne aircraft along its track at its
+   * ground speed (dead reckoning), redrawing ~20 times a second.
+   */
+  setLiveMotion(on: boolean) {
+    this.liveMotion = on;
+    window.clearInterval(this.motionTimer);
+    this.motionTimer = on ? window.setInterval(this.requestDraw, 50) : 0;
+    this.requestDraw();
+  }
+
   onAdd(map: L.Map) {
     this.canvas = L.DomUtil.create('canvas', 'aircraft-canvas leaflet-zoom-animated');
     this.ctx = this.canvas.getContext('2d')!;
@@ -106,6 +128,7 @@ export class AircraftLayer extends L.Layer {
   }
 
   onRemove() {
+    window.clearInterval(this.motionTimer);
     cancelAnimationFrame(this.frame);
     this.frame = 0;
     this.canvas.remove();
@@ -209,12 +232,24 @@ export class AircraftLayer extends L.Layer {
       this.hitX = new Float32Array(n);
       this.hitY = new Float32Array(n);
       this.hitIdx = new Int32Array(n);
+      this.velX = new Float32Array(n);
+      this.velY = new Float32Array(n);
     }
+    const worldPx = 256 * 2 ** zoom;
     for (let i = 0; i < n; i++) {
       const a = this.aircraft[i];
       const p = this._map.project([a.lat, a.lon], zoom);
       this.projX[i] = p.x;
       this.projY[i] = p.y;
+      if (a.onGround || !a.velocity || a.track == null) {
+        this.velX[i] = this.velY[i] = 0;
+      } else {
+        // Web Mercator: metres per world pixel shrink with cos(latitude).
+        const mPerPx = (40_075_016.686 * Math.cos((a.lat * Math.PI) / 180)) / worldPx;
+        const t = (a.track * Math.PI) / 180;
+        this.velX[i] = (a.velocity * Math.sin(t)) / mPerPx;
+        this.velY[i] = (-a.velocity * Math.cos(t)) / mPerPx;
+      }
     }
     this.projZoom = zoom;
   }
@@ -239,11 +274,14 @@ export class AircraftLayer extends L.Layer {
 
     let selectedIdx = -1;
     let n = 0;
+    const nowSec = Date.now() / 1000;
     for (let i = 0; i < this.aircraft.length; i++) {
-      let x = this.projX[i] - tl.x;
+      // Seconds since this position was reported; extrapolate at most a minute ahead.
+      const dt = this.liveMotion ? Math.min(60, Math.max(0, nowSec - this.aircraft[i].lastContact)) : 0;
+      let x = this.projX[i] + this.velX[i] * dt - tl.x;
       // Wrap longitudes so aircraft show on whichever world copy is in view.
       x = ((((x + pad) % worldPx) + worldPx) % worldPx) - pad;
-      const y = this.projY[i] - tl.y;
+      const y = this.projY[i] + this.velY[i] * dt - tl.y;
       if (x > size.x + pad || y < -pad || y > size.y + pad) continue;
 
       const a = this.aircraft[i];
@@ -259,7 +297,7 @@ export class AircraftLayer extends L.Layer {
     }
     this.hitCount = n;
 
-    const showLabels = zoom >= LABEL_MIN_ZOOM && n <= LABEL_MAX_COUNT;
+    const showLabels = this.labels && zoom >= LABEL_MIN_ZOOM && n <= LABEL_MAX_COUNT;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = '600 10px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';

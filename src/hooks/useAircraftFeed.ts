@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RateLimitError } from '../api/opensky';
 import { dataSource } from '../api/source';
-import type { Aircraft, BBox, FeedStatus } from '../types';
+import type { Aircraft, BBox, Coverage, FeedStatus } from '../types';
 
 export const REFRESH_MS = 15_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
@@ -9,6 +9,7 @@ const VIEW_DEBOUNCE_MS = 400;
 
 export interface FeedState {
   aircraft: Aircraft[];
+  coverage: Coverage | null;
   status: FeedStatus;
   /** Wall-clock ms of the last successful update. */
   updatedAt: number | null;
@@ -34,6 +35,7 @@ const contains = (outer: BBox | null, inner: BBox) =>
 export function useAircraftFeed() {
   const [state, setState] = useState<FeedState>({
     aircraft: [],
+    coverage: null,
     status: 'connecting',
     updatedAt: null,
     nextAt: null,
@@ -71,13 +73,20 @@ export function useAircraftFeed() {
     pendingBoxRef.current = box;
 
     try {
-      const { aircraft } = await dataSource.fetch(box, ctrl.signal);
+      const { aircraft, coverage } = await dataSource.fetch(box, ctrl.signal);
       if (ctrl.signal.aborted) return;
       pendingBoxRef.current = undefined;
       fetchedBoxRef.current = box;
       failuresRef.current = 0;
       lastSuccessRef.current = Date.now();
-      setState((s) => ({ ...s, aircraft, status: 'live', updatedAt: Date.now(), error: null }));
+      setState((s) => ({
+        ...s,
+        aircraft,
+        coverage: coverage ?? null,
+        status: 'live',
+        updatedAt: Date.now(),
+        error: null,
+      }));
       schedule(REFRESH_MS);
     } catch (err) {
       if (ctrl.signal.aborted) return;

@@ -240,6 +240,32 @@ body {
   }
 }
 
+/* ---------- Coverage hint (adsb.lol) ---------- */
+
+.coverage-hint {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: #c9d6ea;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Narrow screens: sit above the legend instead of beside it. */
+@media (max-width: 1100px) {
+  .coverage-hint {
+    bottom: 72px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 /* ---------- Legend ---------- */
 
 .legend {
@@ -484,5 +510,186 @@ body {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  position: fixed;
+  top: 84px;
+  left: 16px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+}
+
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 11px var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background 120ms,
+    color 120ms,
+    border-color 120ms;
+}
+
+.tool:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tool--on {
+  color: var(--cyan);
+  background: rgba(54, 227, 196, 0.1);
+  border-color: rgba(54, 227, 196, 0.3);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.tool__note {
+  padding: 0 8px 0 4px;
+  font: 11px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---------- Route card ---------- */
+
+.route {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: linear-gradient(180deg, rgba(54, 227, 196, 0.07), rgba(255, 255, 255, 0.015));
+}
+
+.route--muted {
+  color: var(--muted);
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.route__ends {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.route__end {
+  min-width: 0;
+  flex: 1;
+}
+
+.route__end--right {
+  text-align: right;
+}
+
+.route__code {
+  font: 700 22px var(--mono);
+  color: #fff;
+  letter-spacing: 0.04em;
+}
+
+.route__city {
+  font-size: 12px;
+  color: #c9d6ea;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route__icao {
+  font: 10.5px var(--mono);
+  color: var(--muted);
+}
+
+.route__plane {
+  color: var(--cyan);
+  font-size: 18px;
+  padding-top: 4px;
+}
+
+.route__bar {
+  margin: 12px 0 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.route__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(54, 227, 196, 0.4), var(--cyan));
+}
+
+.route__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 12px var(--mono);
+  color: var(--text);
+}
+
+.route__note {
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* ---------- Panel sections ---------- */
+
+.section__title {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.section .fact {
+  padding: 8px 0;
+}
+
+/* ---------- Airport labels on the map ---------- */
+
+.leaflet-tooltip.airport-label {
+  padding: 2px 6px;
+  border: 1px solid rgba(54, 227, 196, 0.4);
+  border-radius: 6px;
+  background: rgba(8, 14, 26, 0.85);
+  color: #e6eefb;
+  font: 600 10.5px var(--mono);
+  box-shadow: none;
+}
+
+.leaflet-tooltip.airport-label::before {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    top: 66px;
+    left: 10px;
+  }
+  .tool span {
+    display: none;
   }
 }
