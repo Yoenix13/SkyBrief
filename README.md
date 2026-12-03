@@ -1,7 +1,7 @@
 # SkyBrief
 
 Live air-traffic picture for pilots: a full-screen dark "glass cockpit" map of aircraft from the
-[OpenSky Network](https://opensky-network.org), refreshed every 15 seconds.
+[OpenSky Network](https://opensky-network.org) or [adsb.lol](https://adsb.lol), refreshed every 15 seconds.
 
 - Plane icons rotated to true track, coloured by altitude band
 - Click an aircraft → side panel with callsign, altitude / flight level, ground speed, heading and vertical speed
@@ -37,6 +37,16 @@ Vercel Function serving `/api/opensky/states/all`, so the app works with no extr
 OpenSky variables under Project → Settings → Environment Variables; without them it runs anonymously.
 Variables scoped to Production only are not available to Preview deployments (e.g. pull requests).
 
+**OpenSky blocks requests from cloud hosts** (Vercel, Cloudflare) and doesn't let browsers on
+other sites read its API, so the hosted site uses [adsb.lol](https://adsb.lol) instead. In Vercel,
+set **`VITE_DATA_SOURCE` = `adsblol`** and redeploy. `api/adsb.ts` deploys as a Vercel Function
+serving `/api/adsb`. adsb.lol allows about 500 requests a day per server IP, shared by every
+visitor; the proxy caches answers for 10 s so viewers of the same area share requests. It covers a
+circle of up to 250 NM around the map centre.
+
+`worker/` holds the same proxies as a Cloudflare Worker (`/adsb` and `/states/all`), a backup if
+adsb.lol ever blocks Vercel: set `VITE_ADSB_URL` to `https://<worker>.workers.dev/adsb`.
+
 On other static hosts, serve `/api/opensky/states/all` from your own backend, or point
 `VITE_OPENSKY_BASE` at another endpoint.
 
@@ -44,11 +54,15 @@ On other static hosts, serve `/api/opensky/states/all` from your own backend, or
 
 ```
 api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
+api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
+worker/                      Both proxies as a Cloudflare Worker, with CORS (backup)
 server/openskyProxy.ts       Vite plugin that runs the same proxy in dev / preview
 src/
   main.tsx, App.tsx          Entry + top-level state (selected aircraft, last-known fallback)
   types.ts                   Aircraft, BBox, FeedStatus
+  api/source.ts              Picks the data source (VITE_DATA_SOURCE)
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
+  api/adsblol.ts             fetch + parse adsb.lol (point + radius), converted to the same units
   hooks/useAircraftFeed.ts   15 s polling for the current view (no overlap, backoff, pauses when tab hidden)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
   map/basemap.ts             Dark basemap (Esri, no key) with OpenStreetMap fallback; VITE_TILE_URL to override
