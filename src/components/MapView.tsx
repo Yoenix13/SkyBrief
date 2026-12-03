@@ -5,12 +5,14 @@ import { AircraftLayer } from '../map/AircraftLayer';
 import { AirportLayer } from '../map/AirportLayer';
 import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
-import { WeatherRadar } from '../map/weather';
-import { ensureSmall, loadMajorAirports, type Airport } from '../data/airports';
+import { WeatherLayer } from '../map/WeatherLayer';
+import { FirLayer } from '../map/FirLayer';
+import { firAt, loadFirs } from '../data/firs';
+import { ensureSmall, loadMajorAirports, loadRunwayGeometry, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
 import { MapInfo } from './MapInfo';
-import type { Aircraft, BBox, Coverage, Selection } from '../types';
+import type { Aircraft, BBox, CoverageInfo, Selection } from '../types';
 
 /** A request to move the map; `seq` changes for every request, even to the same place. */
 export interface MapFocus {
@@ -28,8 +30,8 @@ export interface UserLocation {
 
 interface Props {
   aircraft: Aircraft[];
-  /** Circle the data covers (adsb.fi / adsb.lol), drawn as a ring; null = the whole view. */
-  coverage: Coverage | null;
+  /** Which part of the view has live data; null = the whole view (box-based sources). */
+  coverage: CoverageInfo | null;
   selection: Selection | null;
   /** The selected aircraft and its route, for the route lines. */
   selected: Aircraft | null;
@@ -37,7 +39,6 @@ interface Props {
   options: MapOptions;
   focus: MapFocus | null;
   userLocation: UserLocation | null;
-  onRadarTime: (unixSec: number | null) => void;
   /** A click on an aircraft, an airport, or anywhere else (a point briefing). */
   onPick: (s: Selection) => void;
   onViewChange: (view: BBox) => void;
@@ -72,16 +73,6 @@ function toBBox(map: L.Map): BBox {
  * Owns the Leaflet map imperatively. React only pushes data in via the layer's setters,
  * so a 15-second data refresh never re-creates the map or touches tile layers.
  */
-const NM_TO_M = 1852;
-
-/** True when part of the visible map lies outside the covered circle. */
-function viewExceeds(map: L.Map, c: Coverage): boolean {
-  const b = map.getBounds();
-  const r = c.radiusNm * NM_TO_M * 1.02;
-  return [b.getNorthWest(), b.getNorthEast(), b.getSouthWest(), b.getSouthEast()].some(
-    (corner) => map.distance(corner, [c.lat, c.lon]) > r,
-  );
-}
 
 /** Points along the great circle between two positions, so long routes curve correctly. */
 function greatCircle(a: L.LatLngTuple, b: L.LatLngTuple, steps = 64): L.LatLngTuple[] {
@@ -116,7 +107,6 @@ export function MapView({
   options,
   focus,
   userLocation,
-  onRadarTime,
   onPick,
   onViewChange,
 }: Props) {
@@ -131,14 +121,10 @@ export function MapView({
   const airportsOn = useRef(options.airports);
   airportsOn.current = options.airports;
   const mapRef = useRef<L.Map | null>(null);
-  const ringRef = useRef<L.Circle | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
-  const weatherRef = useRef<WeatherRadar | null>(null);
-  const radarCb = useRef(onRadarTime);
-  radarCb.current = onRadarTime;
-  const coverageRef = useRef(coverage);
-  coverageRef.current = coverage;
-  const [outsideCoverage, setOutsideCoverage] = useState(false);
+  const weatherRef = useRef<WeatherLayer | null>(null);
+  const firRef = useRef<FirLayer | null>(null);
+  const basemapRef = useRef<((k: MapOptions['basemap']) => void) | null>(null);
   const callbacks = useRef({ onPick, onViewChange });
   callbacks.current = { onPick, onViewChange };
 
@@ -154,7 +140,7 @@ export function MapView({
       preferCanvas: true,
     });
 
-    addBasemap(map);
+    basemapRef.current = addBasemap(map);
 
     const airports = new AirportLayer();
     airportLayerRef.current = airports;
@@ -164,7 +150,9 @@ export function MapView({
     routeRef.current = L.layerGroup().addTo(map);
     markerRef.current = L.layerGroup().addTo(map);
     meRef.current = L.layerGroup().addTo(map);
-    weatherRef.current = new WeatherRadar(map, (t) => radarCb.current(t));
+    const weather = new WeatherLayer(map);
+    weatherRef.current = weather;
+    firRef.current = new FirLayer(map);
     dayNightRef.current = new DayNight(map);
 
     // Airports: the big ones at once, small airfields the first time you zoom in close.
@@ -184,6 +172,15 @@ export function MapView({
         .catch(() => (smallLoaded = false));
     };
     map.on('zoomend', maybeLoadSmall);
+    let runwaysLoaded = false;
+    const maybeLoadRunways = () => {
+      if (runwaysLoaded || !airportsOn.current || map.getZoom() < 9) return;
+      runwaysLoaded = true;
+      loadRunwayGeometry()
+        .then((g) => airports.setRunways(g))
+        .catch(() => (runwaysLoaded = false));
+    };
+    map.on('zoomend', maybeLoadRunways);
     map.on('zoomend', () => setZoom(map.getZoom()));
     setZoom(map.getZoom());
 
@@ -200,8 +197,12 @@ export function MapView({
       const ap = airportsOn.current && !layer.hovering ? airports.hitTest(e.containerPoint) : null;
       airports.setHover(ap);
       map.getContainer().style.cursor = layer.hovering || ap ? 'pointer' : '';
+      weather.hover(e.containerPoint, e.latlng.wrap());
     });
-    map.on('mouseout', () => airports.setHover(null));
+    map.on('mouseout', () => {
+      airports.setHover(null);
+      weather.clearHover();
+    });
     setMap(map);
 
     const emitView = () => {
@@ -210,15 +211,14 @@ export function MapView({
       localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() }));
     };
     map.on('moveend', emitView);
-    map.on('moveend', () => {
-      const c = coverageRef.current;
-      setOutsideCoverage(!!c && viewExceeds(map, c));
-    });
     emitView();
 
     return () => {
-      weatherRef.current?.disable();
+      firRef.current?.destroy();
+      firRef.current = null;
+      weatherRef.current?.destroy();
       weatherRef.current = null;
+      basemapRef.current = null;
       dayNightRef.current?.disable();
       dayNightRef.current = null;
       airportLayerRef.current = null;
@@ -227,7 +227,6 @@ export function MapView({
       routeRef.current = null;
       layerRef.current = null;
       mapRef.current = null;
-      ringRef.current = null;
     };
   }, []);
 
@@ -288,10 +287,23 @@ export function MapView({
   }, [userLocation]);
   useEffect(() => layerRef.current?.setLiveMotion(options.liveMotion), [options.liveMotion]);
   useEffect(() => layerRef.current?.setLabels(options.labels), [options.labels]);
+  useEffect(() => layerRef.current?.setTrails(options.trails), [options.trails]);
+  useEffect(() => weatherRef.current?.setMode(options.wx, options.wxLevel), [options.wx, options.wxLevel]);
+  useEffect(() => basemapRef.current?.(options.basemap), [options.basemap]);
   useEffect(() => {
-    if (options.weather) void weatherRef.current?.enable();
-    else weatherRef.current?.disable();
-  }, [options.weather]);
+    if (options.firs) void firRef.current?.enable();
+    else firRef.current?.disable();
+  }, [options.firs]);
+  // Highlight the FIR of whatever is selected (checked again as the aircraft moves).
+  const focusLat = selected?.lat ?? (selection?.kind === 'airport' ? selection.airport.lat : selection?.kind === 'point' ? selection.lat : null);
+  const focusLon = selected?.lon ?? (selection?.kind === 'airport' ? selection.airport.lon : selection?.kind === 'point' ? selection.lon : null);
+  const focusKey = focusLat == null ? null : `${focusLat.toFixed(2)},${focusLon!.toFixed(2)}`;
+  useEffect(() => {
+    if (!options.firs) return;
+    if (focusLat == null || focusLon == null) return firRef.current?.setHighlight(null);
+    void loadFirs().then(() => firRef.current?.setHighlight(firAt(focusLat, focusLon)), () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, options.firs]);
 
   // Route lines for the selected flight: flown part faint, remaining part dashed.
   useEffect(() => {
@@ -312,39 +324,13 @@ export function MapView({
     }
   }, [selected?.icao24, selected?.lat, selected?.lon, route]);
 
-  // Dashed ring around the area the data covers, plus a hint when the view goes beyond it.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (!coverage) {
-      ringRef.current?.remove();
-      ringRef.current = null;
-      setOutsideCoverage(false);
-      return;
-    }
-    const center: L.LatLngExpression = [coverage.lat, coverage.lon];
-    const radius = coverage.radiusNm * NM_TO_M;
-    if (ringRef.current) ringRef.current.setLatLng(center).setRadius(radius);
-    else
-      ringRef.current = L.circle(center, {
-        radius,
-        interactive: false,
-        color: '#36e3c4',
-        opacity: 0.55,
-        weight: 1.5,
-        dashArray: '6 8',
-        fill: false,
-      }).addTo(map);
-    setOutsideCoverage(viewExceeds(map, coverage));
-  }, [coverage]);
-
   return (
     <>
       <div ref={containerRef} className="map" role="application" aria-label="Live air traffic map" />
       {map && <MapInfo map={map} zoom={zoom} />}
-      {outsideCoverage && coverage && (
+      {coverage && !coverage.complete && (
         <div className="coverage-hint glass" role="status">
-          Showing traffic within {coverage.radiusNm} NM of the map centre · zoom in or pan to look elsewhere
+          Zoomed out too far to load every flight: showing traffic around the map centre · zoom in to see all
         </div>
       )}
     </>

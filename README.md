@@ -18,8 +18,25 @@ or [adsb.lol](https://adsb.lol) (every 15 seconds).
   weather (wind, gusts, visibility, cloud layers, freezing level, convection, icing risk), winds
   aloft from 5,000 ft to FL340, the nearest airports and weather report, traffic overhead, daylight
   and country facts
+- **Runways** drawn to scale from zoom 10, coloured by surface, with designators up close
+- Airline logos, registration-country flags and aircraft silhouettes by type (airliner,
+  wide-body, business jet, light aircraft, helicopter, glider), military flag
+- **Weather maps**, each with a legend that explains it, its units, its time and the value under
+  the cursor:
+  - observed: radar, METAR flight categories (VFR / MVFR / IFR / LIFR) at ~5,000 stations
+    worldwide, SIGMETs (thunderstorms, turbulence, icing, volcanic ash…)
+  - forecast model, whole world: wind with moving particles and temperature at SFC, FL050, FL100,
+    FL180, FL300, FL340, FL390; clouds, precipitation, pressure with isobars, visibility, freezing
+    level, thunderstorm potential (CAPE)
+  - map styles: dark, satellite, terrain
+- **FIR boundaries**, and the FIR (plus upper / lower airspace) of every aircraft, airport and place
+- **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
+  military, emergencies (7500 / 7600 / 7700)
+- **Trails**: where each aircraft has flown since the page opened, coloured by altitude
+- **3D view**: every aircraft as a small 3D plane at its real altitude over terrain, with the
+  selected flight's trail in the air
 - **Search** airports (ICAO, IATA, name), cities and places, and flights in view; press `/`
-- **Locate me**, a **day / night** overlay, weather radar, live motion between updates
+- **Locate me**, a **day / night** overlay, live motion between updates
 - Zoom level readout with +/−, a scale bar in NM and km, and the coordinates under the cursor
 
 ## Run it
@@ -76,10 +93,14 @@ On other static hosts, serve `/api/opensky/states/all` from your own backend, or
 api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
-api/metar.ts                 METAR / TAF proxy to aviationweather.gov (no CORS there); a Vercel Function
+api/metar.ts                 aviationweather.gov proxy (no CORS there): METAR / TAF by station, every
+                             station worldwide (?all=1), SIGMETs (?sigmets=1); a Vercel Function
 worker/                      The same proxies as a Cloudflare Worker, with CORS (backup)
 scripts/build-airports.mjs   Turns OurAirports CSVs into public/data (npm run data:airports)
-public/data/                 airports.json (major), airports-small.json, ap/<country>.json (runways, frequencies)
+scripts/build-firs.mjs       FIR outlines from the VATSpy Data Project (npm run data:firs)
+scripts/build-reference.mjs  Airline table and ICAO address → country ranges (npm run data:reference)
+public/data/                 airports.json (major), airports-small.json, ap/<country>.json (runways,
+                             frequencies), runways.json (geometry), firs.json, airlines.json, icao-ranges.json
 server/openskyProxy.ts       Vite plugin that runs the same proxy in dev / preview
 src/
   main.tsx, App.tsx          Entry + top-level state (selection: aircraft / airport / point; search; locate)
@@ -90,6 +111,12 @@ src/
   api/metar.ts               METAR + TAF client, flight category, ceiling
   api/place.ts               Open-Meteo weather + winds aloft, place search; BigDataCloud reverse geocoding
   data/airports.ts           Airport loading (tiered), search, nearest airports, distance / bearing
+  data/firs.ts               FIR loading and point-in-FIR lookup
+  data/reference.ts          Airline from callsign, radio callsign, country from ICAO address
+  lib/filters.ts             Traffic filter
+  weather/modes.ts           Every weather map: explanation, variables, colour scale, legend ticks
+  weather/grid.ts            Open-Meteo values on a lattice around the view (cached, chunked)
+  weather/store.ts           Weather status and cursor readout for the legend
   hooks/useAsync.ts          Load-on-key-change with abort, for the briefing panels
   hooks/useAircraftFeed.ts   Polling for the current view (3 s adsb.fi, 15 s otherwise) (no overlap, backoff, pauses when tab hidden)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
@@ -98,6 +125,11 @@ src/
   map/AirportLayer.ts        ~49,000 airports on one canvas (pre-projected), zoom tiers, label collision
   map/terminator.ts          Day / night shading from the sun's position
   map/weather.ts             RainViewer precipitation radar
+  map/WeatherLayer.ts        Weather maps: interpolated colour fields, isobars, wind particles, stations, SIGMETs
+  map/FirLayer.ts            FIR outlines and labels
+  map/trails.ts              Position history per aircraft
+  map/shapes.ts              Aircraft silhouettes by type
+  map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand)
   components/MapView.tsx     Creates the Leaflet map once; decides what a click means (aircraft, airport, point)
   components/MapInfo.tsx     Zoom level, NM scale bar, cursor coordinates
   components/SearchBox.tsx   Airports, places and flights in one box
@@ -114,6 +146,10 @@ src/
 Traffic: adsb.fi (personal, non-commercial use). Airports: [OurAirports](https://ourairports.com/data/)
 (public domain). METAR / TAF: [aviationweather.gov](https://aviationweather.gov). Model weather and
 place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use). Reverse geocoding:
-[BigDataCloud](https://www.bigdatacloud.com). Radar: RainViewer. Map: Esri / OpenStreetMap.
+[BigDataCloud](https://www.bigdatacloud.com). Radar: RainViewer. SIGMETs and station reports:
+aviationweather.gov. FIR boundaries: [VATSpy Data Project](https://github.com/vatsimnetwork/vatspy-data-project)
+(CC BY-SA 4.0, so `public/data/firs.json` is CC BY-SA 4.0 too). Airlines: OpenFlights. Airline logos:
+Kiwi.com. Flags: [flag-icons](https://github.com/lipis/flag-icons). Map: Esri / OpenStreetMap; 3D
+terrain: Mapzen terrain tiles on AWS Open Data; 3D rendering: MapLibre GL and deck.gl.
 
 **Not for navigation.** SkyBrief is an awareness tool, not an approved source of flight information.

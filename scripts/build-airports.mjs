@@ -9,6 +9,9 @@
  *   airports.json        large + medium airports, loaded at start   { countries, rows }
  *   airports-small.json  small airfields and seaplane bases, loaded when zoomed in
  *   ap/<CC>.json         runways, frequencies and links per country, loaded on click
+ *   runways.json         runway geometry for drawing, loaded when zoomed in close
+ *                        { r: [lat1, lon1, lat2, lon2, widthFt, kind, …], id: ["09L/27R", …] }
+ *                        kind: 0 paved, 1 unpaved, 2 water, +4 = position estimated
  *
  * Row: [ident, icao, iata, name, lat, lon, elevFt, type, country, city, scheduled]
  *   type: 0 large, 1 medium, 2 small, 3 seaplane base. Heliports and closed fields are left out.
@@ -99,6 +102,36 @@ major.sort((a, b) => a[7] - b[7] || b[10] - a[10]);
 const countryOf = {};
 for (const [cc, list] of Object.entries(details)) for (const id of Object.keys(list)) countryOf[id] = cc;
 
+// Runway geometry: exact ends where known; for single-runway fields without them, laid out
+// from the field's position, the runway's length and heading (flagged as estimated).
+const airportPos = Object.fromEntries(airports.map((a) => [a.ident, [Number(a.latitude_deg), Number(a.longitude_deg)]]));
+const openRunways = runways.filter((r) => r.closed !== '1' && countryOf[r.airport_ident]);
+const perAirport = {};
+for (const r of openRunways) perAirport[r.airport_ident] = (perAirport[r.airport_ident] ?? 0) + 1;
+const geo = [];
+const geoIds = [];
+const surfaceKind = (s) => (/WAT/i.test(s) ? 2 : /ASP|CON|BIT|PEM|TAR|PAV|BRI|MAC|SEAL|HARD/i.test(s) ? 0 : 1);
+for (const r of openRunways) {
+  let ends = null;
+  let est = 0;
+  if (r.le_latitude_deg && r.he_latitude_deg) {
+    ends = [r.le_latitude_deg, r.le_longitude_deg, r.he_latitude_deg, r.he_longitude_deg].map(Number);
+  } else if (perAirport[r.airport_ident] === 1 && r.length_ft) {
+    const hdg = r.le_heading_degT !== '' ? Number(r.le_heading_degT) : parseInt(r.le_ident, 10) * 10;
+    const pos = airportPos[r.airport_ident];
+    if (Number.isFinite(hdg) && pos && Number.isFinite(pos[0])) {
+      const halfM = (Number(r.length_ft) * 0.3048) / 2;
+      const dLat = (halfM * Math.cos((hdg * Math.PI) / 180)) / 111_320;
+      const dLon = (halfM * Math.sin((hdg * Math.PI) / 180)) / (111_320 * Math.cos((pos[0] * Math.PI) / 180));
+      ends = [pos[0] - dLat, pos[1] - dLon, pos[0] + dLat, pos[1] + dLon];
+      est = 4;
+    }
+  }
+  if (!ends || ends.some((v) => !Number.isFinite(v))) continue;
+  geo.push(...ends.map((v) => Number(v.toFixed(5))), num(r.width_ft) ?? 0, surfaceKind(r.surface) + est);
+  geoIds.push([r.le_ident, r.he_ident].filter(Boolean).join('/'));
+}
+
 for (const r of runways) {
   const cc = countryOf[r.airport_ident];
   if (!cc || r.closed === '1') continue;
@@ -120,14 +153,15 @@ for (const f of freqs) {
   (details[cc][f.airport_ident].fq ??= []).push([f.type, f.description, Number(f.frequency_mhz)]);
 }
 
-await rm(OUT, { recursive: true, force: true });
+await rm(join(OUT, 'ap'), { recursive: true, force: true }); // only what this script owns
 await mkdir(join(OUT, 'ap'), { recursive: true });
 const countriesOut = Object.fromEntries(
   Object.entries(countryInfo).map(([cc, c]) => [cc, [c.name, c.continent, ...c.n]]),
 );
 await writeFile(join(OUT, 'airports.json'), JSON.stringify({ countries: countriesOut, rows: major }));
 await writeFile(join(OUT, 'airports-small.json'), JSON.stringify({ rows: small }));
+await writeFile(join(OUT, 'runways.json'), JSON.stringify({ r: geo, id: geoIds }));
 for (const [cc, list] of Object.entries(details)) {
   await writeFile(join(OUT, 'ap', `${cc || 'XX'}.json`), JSON.stringify(list));
 }
-console.log(`airports: ${major.length} major, ${small.length} small, ${Object.keys(details).length} countries`);
+console.log(`airports: ${major.length} major, ${small.length} small, ${Object.keys(details).length} countries, ${geoIds.length} runways drawn`);

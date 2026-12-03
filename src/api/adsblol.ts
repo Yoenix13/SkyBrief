@@ -31,6 +31,7 @@ interface AdsbAircraft {
   r?: string; // registration
   t?: string; // ICAO type code
   desc?: string; // full type name (adsb.fi), e.g. AIRBUS A-320
+  dbFlags?: number; // bit 0: military
   lat?: number;
   lon?: number;
   alt_baro?: number | 'ground';
@@ -86,9 +87,19 @@ export async function fetchAdsb(feed: AdsbFeed, box: BBox, signal?: AbortSignal)
   const lat = (box.lamin + box.lamax) / 2;
   const lon = (box.lomin + box.lomax) / 2;
   const radius = Math.min(MAX_RADIUS_NM, Math.max(5, distanceNm(lat, lon, box.lamax, box.lomax)));
+  return fetchAdsbCircle(feed, lat, lon, radius, signal);
+}
 
+/** All aircraft within `radius` NM of a point. */
+export async function fetchAdsbCircle(
+  feed: AdsbFeed,
+  lat: number,
+  lon: number,
+  radius: number,
+  signal?: AbortSignal,
+): Promise<FetchResult> {
   const sep = feed.base.includes('?') ? '&' : '?';
-  const res = await fetch(`${feed.base}${sep}lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&radius=${Math.ceil(radius)}`, {
+  const res = await fetch(`${feed.base}${sep}lat=${lat.toFixed(1)}&lon=${lon.toFixed(1)}&radius=${Math.ceil(radius)}`, {
     signal,
   });
   if (res.status === 429) {
@@ -112,6 +123,7 @@ export async function fetchAdsb(feed: AdsbFeed, box: BBox, signal?: AbortSignal)
       registration: a.r || null,
       typeCode: a.t || null,
       typeName: a.desc || null,
+      military: ((a.dbFlags ?? 0) & 1) === 1,
       lat: a.lat,
       lon: a.lon,
       baroAltitude: baro,

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { fetchMetars } from '../api/metar';
 import { fetchPlaceWeather } from '../api/place';
-import { AIRPORT_TYPE_LABEL, flag, loadAirportDetails, loaded, type Airport } from '../data/airports';
+import { AIRPORT_TYPE_LABEL, loadAirportDetails, loaded, type Airport } from '../data/airports';
 import { useAsync } from '../hooks/useAsync';
 import { formatCoord } from '../lib/units';
 import type { Aircraft } from '../types';
@@ -17,7 +17,9 @@ import {
   windText,
 } from './briefing';
 import { ceilingFt } from '../api/metar';
-import { CloseButton, Fact, Instrument, Note, Section, useEscape } from './ui';
+import { CloseButton, Fact, Instrument, Note, Section, SectionTitle, useEscape } from './ui';
+import { Flag } from './badges';
+import { firLabel, useFir } from '../data/firs';
 
 interface Props {
   airport: Airport;
@@ -34,6 +36,7 @@ const FREQ_ORDER = ['ATIS', 'AWOS', 'ASOS', 'CLD', 'DEL', 'GND', 'TWR', 'CTAF', 
 
 export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose }: Props) {
   useEscape(onClose);
+  const fir = useFir(ap.lat, ap.lon);
   const key = ap.ident;
   const details = useAsync(key, () => loadAirportDetails(ap));
   const metars = useAsync(key, (signal) => fetchMetars([ap.icao], signal));
@@ -73,7 +76,7 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
           </h2>
           <div className="panel__name">{ap.name}</div>
           <div className="panel__sub">
-            {flag(ap.country)} {[ap.city, d?.region, country?.name].filter(Boolean).join(', ')}
+            <Flag cc={ap.country} title={country?.name} /> {[ap.city, d?.region, country?.name].filter(Boolean).join(', ')}
           </div>
         </div>
         <CloseButton onClose={onClose} />
@@ -108,7 +111,7 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
       {metar && <MetarBlock metar={metar} />}
 
       {!metar && w && (
-        <Section title="Weather (model)">
+        <Section title="Weather (model)" icon="cloud">
           <Fact k="Wind" v={windText(w.windDir, w.windKt, w.gustKt)} />
           <Fact k="Visibility" v={w.visibilityM != null ? visText(w.visibilityM / 1609) : null} />
           <Fact k="Cloud cover" v={w.cloudTotal != null ? `${w.cloudTotal}%` : null} />
@@ -119,7 +122,7 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
 
       {d && d.runways.length > 0 && (
         <section className="section">
-          <h3 className="section__title">Runways</h3>
+          <SectionTitle icon="runway">Runways</SectionTitle>
           <ul className="rwys">
             {d.runways.map((r) => (
               <li key={`${r.le}/${r.he}`} className="rwy">
@@ -141,7 +144,7 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
 
       {freqs.length > 0 && (
         <section className="section">
-          <h3 className="section__title">Frequencies</h3>
+          <SectionTitle icon="radio">Frequencies</SectionTitle>
           <dl className="facts">
             {freqs.map((f, i) => (
               <Fact key={i} k={<><b className="freq__type">{f.type}</b> {f.description}</>} v={f.mhz.toFixed(3)} />
@@ -155,13 +158,14 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
       {w && <WindsAloft wx={w} />}
       {w && <SunAndTime wx={w} />}
 
-      <Section title="Airport">
+      <Section title="Airport" icon="building">
         <Fact k="ICAO / GPS code" v={ap.icao} />
         <Fact k="IATA code" v={ap.iata || null} />
         <Fact k="Latitude" v={formatCoord(ap.lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(ap.lon, 'E', 'W')} />
         <Fact k="Scheduled airline service" v={ap.scheduled ? 'Yes' : 'No'} />
-        <Fact k="Country" v={country ? `${flag(ap.country)} ${country.name}` : ap.country} />
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
+        <Fact k="Country" v={<><Flag cc={ap.country} /> {country?.name ?? ap.country}</>} />
       </Section>
 
       <div className="links">

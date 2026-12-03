@@ -4,6 +4,10 @@ import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
 import { useNow } from '../hooks/useNow';
 import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
+import { AirlineLogo, Flag } from './badges';
+import { airlineForCallsign, countryForAddress, radioCallsign, useReference } from '../data/reference';
+import { loaded } from '../data/airports';
+import { firLabel, useFir } from '../data/firs';
 import {
   EMERGENCY_SQUAWKS,
   altitudeColor,
@@ -46,6 +50,7 @@ const CATEGORY: Record<string, string> = {
 };
 
 export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
+  const fir = useFir(a.lat, a.lon);
   useEscape(onClose);
 
   const d = a.details ?? {};
@@ -54,19 +59,28 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
   const emergency = a.squawk ? EMERGENCY_SQUAWKS[a.squawk] : undefined;
   const vs = a.verticalRate ?? 0;
   const trend = a.onGround || Math.abs(vs) < 0.5 ? 'level' : vs > 0 ? 'climb' : 'descend';
-  const airline = route.status === 'done' ? route.route?.airline : null;
+  useReference();
+  const al = airlineForCallsign(a.callsign);
+  const airline = (route.status === 'done' ? route.route?.airline : null) ?? al?.name ?? null;
+  const regCc = countryForAddress(a.icao24);
+  const regCountry = regCc ? (loaded.countries[regCc]?.name ?? regCc) : null;
 
   return (
     <aside className="panel glass" style={{ '--accent': accent } as CSSProperties} aria-label="Aircraft details">
       <header className="panel__head">
-        <div>
+        <div className="panel__id">
+          {al && <AirlineLogo iata={al.iata} icao={al.icao} name={al.name} size={46} />}
+          <div>
           <div className="panel__eyebrow">
             <span className={`dot ${live ? 'dot--live' : 'dot--lost'}`} />
             {live ? 'TRACKING' : 'SIGNAL LOST'}
+            {a.military && <span className="badge badge--mil">MILITARY</span>}
           </div>
           <h2 className="panel__callsign">{a.callsign ?? 'NO CALLSIGN'}</h2>
           <div className="panel__sub">
+            {regCc && <Flag cc={regCc} title={regCountry ? `Registered in ${regCountry}` : undefined} />}{' '}
             {[airline, a.registration, a.typeCode].filter(Boolean).join(' · ') || a.icao24.toUpperCase()}
+          </div>
           </div>
         </div>
         <CloseButton onClose={onClose} />
@@ -98,43 +112,56 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
         />
       </div>
 
-      <Section title="Altitude">
+      <Section title="Altitude" icon="altitude">
         <Fact k="Barometric" v={formatAltitude(a.baroAltitude, a.onGround)} />
         <Fact k="GPS (geometric)" v={a.geoAltitude != null ? formatAltitude(a.geoAltitude, false) : null} />
         <Fact k="Selected (MCP/FCU)" v={d.selectedAltitude != null ? `${nf.format(d.selectedAltitude)} ft` : null} />
         <Fact k="QNH set" v={d.qnh != null ? `${d.qnh.toFixed(1)} hPa` : null} />
       </Section>
 
-      <Section title="Speed">
+      <Section title="Speed" icon="speed">
         <Fact k="Ground speed" v={formatSpeed(a.velocity)} />
         <Fact k="Indicated (IAS)" v={d.ias != null ? `${nf.format(d.ias)} kt` : null} />
         <Fact k="True (TAS)" v={d.tas != null ? `${nf.format(d.tas)} kt` : null} />
         <Fact k="Mach" v={d.mach != null ? `M ${d.mach.toFixed(3)}` : null} />
       </Section>
 
-      <Section title="Direction">
+      <Section title="Direction" icon="compass">
         <Fact k="Track (true)" v={a.track != null ? deg(a.track) : null} />
         <Fact k="Heading (true)" v={d.trueHeading != null ? deg(d.trueHeading) : null} />
         <Fact k="Heading (magnetic)" v={d.magHeading != null ? deg(d.magHeading) : null} />
         <Fact k="Vertical speed" v={a.onGround ? null : formatVerticalRate(a.verticalRate)} />
       </Section>
 
-      <Section title="Atmosphere">
+      <Section title="Atmosphere" icon="wind">
         <Fact k="Wind" v={d.windDir != null && d.windSpeed != null ? `${deg(d.windDir)} / ${nf.format(d.windSpeed)} kt` : null} />
         <Fact k="Outside air temp" v={d.oat != null ? `${d.oat > 0 ? '+' : ''}${d.oat} °C` : null} />
         <Fact k="Total air temp" v={d.tat != null ? `${d.tat > 0 ? '+' : ''}${d.tat} °C` : null} />
       </Section>
 
-      <Section title="Aircraft">
+      <Section title="Aircraft" icon="plane">
         <Fact k="Registration" v={a.registration} />
         <Fact k="Type" v={[a.typeCode, a.typeName].filter(Boolean).join(' · ') || null} />
         <Fact k="Category" v={d.category ? `${d.category} · ${CATEGORY[d.category] ?? 'other'}` : null} />
         <Fact k="ICAO address" v={a.icao24.toUpperCase()} />
         <Fact k="Squawk" v={a.squawk} />
-        <Fact k="Country" v={a.originCountry || null} />
+        <Fact k="Registered in" v={regCc ? <><Flag cc={regCc} /> {regCountry}</> : a.originCountry || null} />
+        <Fact k="Military" v={a.military ? 'Yes' : null} />
       </Section>
 
-      <Section title="Position">
+      <Section title="Operator" icon="building">
+        <Fact k="Airline" v={al ? <><AirlineLogo iata={al.iata} icao={al.icao} name={al.name} size={18} /> {al.name}</> : airline} />
+        <Fact k="Radio callsign" v={radioCallsign(a.callsign)} />
+        <Fact k="Airline codes" v={al ? [al.icao, al.iata].filter(Boolean).join(' / ') : null} />
+        <Fact k="Airline country" v={al?.country || null} />
+      </Section>
+
+      <Section title="Position" icon="pin">
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
+        <Fact
+          k="Airspace level"
+          v={a.onGround || a.baroAltitude == null ? null : a.baroAltitude > 7468 ? 'Upper (UIR, usually above FL245)' : 'Lower (FIR)'}
+        />
         <Fact k="Latitude" v={formatCoord(a.lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(a.lon, 'E', 'W')} />
         <Fact k="Position source" v={a.positionSource} />

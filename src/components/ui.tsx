@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { Icon } from './icons';
 
 /** Shared building blocks for the side panels (aircraft, airport, location). */
 
@@ -34,7 +35,7 @@ export function Instrument({ label, value, sub }: { label: string; value: ReactN
 }
 
 /** A titled group of rows; hidden entirely when none of its rows has a value. */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, icon, children }: { title: string; icon?: string; children: ReactNode }) {
   const list = (Array.isArray(children) ? children.flat() : [children]) as ReactNode[];
   const rows = list.filter((c) => {
     if (c == null || c === false) return false;
@@ -46,7 +47,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   if (rows.length === 0) return null;
   return (
     <section className="section">
-      <h3 className="section__title">{title}</h3>
+      <SectionTitle icon={icon}>{title}</SectionTitle>
       <dl className="facts">{rows}</dl>
     </section>
   );
@@ -64,4 +65,13 @@ export function Fact({ k, v }: { k: ReactNode; v: ReactNode }) {
 /** Small status/loading line used inside panels. */
 export function Note({ children }: { children: ReactNode }) {
   return <div className="route route--muted">{children}</div>;
+}
+
+export function SectionTitle({ icon, children }: { icon?: string; children: ReactNode }) {
+  return (
+    <h3 className="section__title">
+      {icon && <Icon name={icon} size={13} />}
+      {children}
+    </h3>
+  );
 }

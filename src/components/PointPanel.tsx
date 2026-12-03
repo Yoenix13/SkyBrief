@@ -1,12 +1,14 @@
 import { useCallback } from 'react';
 import { fetchMetars } from '../api/metar';
 import { fetchPlaceWeather, reverseGeocode, weatherText } from '../api/place';
-import { AIRPORT_TYPE_LABEL, ensureSmall, flag, loaded, nearestAirports, type Airport } from '../data/airports';
+import { AIRPORT_TYPE_LABEL, ensureSmall, loaded, nearestAirports, type Airport } from '../data/airports';
 import { useAsync } from '../hooks/useAsync';
 import { formatCoord } from '../lib/units';
 import type { Aircraft } from '../types';
 import { MetarBlock, NearbyTraffic, SunAndTime, WindsAloft, deg3, ftFromM, visText, windText } from './briefing';
-import { CloseButton, Fact, Instrument, Note, Section, useEscape } from './ui';
+import { CloseButton, Fact, Instrument, Note, Section, SectionTitle, useEscape } from './ui';
+import { Flag } from './badges';
+import { firLabel, useFir } from '../data/firs';
 
 interface Props {
   lat: number;
@@ -39,6 +41,7 @@ function capeText(j: number): string {
 
 /** Briefing for any point on Earth: place, weather, winds aloft, airports and traffic nearby. */
 export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft, onSelectAirport, onClose }: Props) {
+  const fir = useFir(lat, lon);
   useEscape(onClose);
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   const place = useAsync(key, (signal) => reverseGeocode(lat, lon, signal));
@@ -81,7 +84,7 @@ export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft,
           </div>
           <h2 className="panel__callsign panel__callsign--place">{title}</h2>
           <div className="panel__sub">
-            {p?.countryCode ? `${flag(p.countryCode)} ` : ''}
+            {p?.countryCode && <Flag cc={p.countryCode} title={p.country ?? undefined} />}{' '}
             {sub || coords}
           </div>
         </div>
@@ -111,7 +114,7 @@ export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft,
             />
           </div>
 
-          <Section title="Conditions (model)">
+          <Section title="Conditions (model)" icon="cloud">
             <Fact k="Weather" v={weatherText(w.weatherCode)} />
             <Fact k="Wind" v={windText(w.windDir, w.windKt, w.gustKt)} />
             <Fact k="Visibility" v={w.visibilityM != null ? visText(w.visibilityM / 1609) : null} />
@@ -152,7 +155,7 @@ export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft,
 
       {near?.status === 'done' && near.value.length > 0 && (
         <section className="section">
-          <h3 className="section__title">Nearest airports</h3>
+          <SectionTitle icon="building">Nearest airports</SectionTitle>
           <ul className="traffic">
             {near.value.map((n) => (
               <li key={n.airport.ident}>
@@ -176,15 +179,16 @@ export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft,
       {w && <SunAndTime wx={w} />}
 
       {country && (
-        <Section title="Country">
-          <Fact k="Country" v={`${flag(country.code)} ${country.name}`} />
+        <Section title="Country" icon="globe">
+          <Fact k="Country" v={<><Flag cc={country.code} /> {country.name}</>} />
           <Fact k="Continent" v={CONTINENT[country.continent] ?? country.continent} />
           <Fact k="Large / medium airports" v={`${country.counts[0]} / ${country.counts[1]}`} />
           <Fact k="Small airfields" v={nf.format(country.counts[2] + country.counts[3])} />
         </Section>
       )}
 
-      <Section title="Position">
+      <Section title="Position" icon="pin">
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
         <Fact k="Latitude" v={formatCoord(lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(lon, 'E', 'W')} />
         <Fact k="Ground elevation" v={w?.elevationM != null ? `${nf.format(ftFromM(w.elevationM))} ft · ${nf.format(w.elevationM)} m` : null} />

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AIRPORT_TYPE_LABEL, ensureSmall, flag, searchAirports, type Airport } from '../data/airports';
+import { AIRPORT_TYPE_LABEL, ensureSmall, searchAirports, type Airport } from '../data/airports';
+import { airlineForCallsign } from '../data/reference';
+import { AirlineLogo, Flag } from './badges';
 import { searchPlaces, type PlaceResult } from '../api/place';
 import type { Aircraft } from '../types';
 
@@ -141,11 +143,14 @@ export function SearchBox({ aircraft, onPick }: Props) {
 function Row({ r }: { r: SearchPick }) {
   if (r.kind === 'aircraft') {
     const a = r.aircraft;
+    const al = airlineForCallsign(a.callsign);
     return (
       <>
-        <span className="search__kind">FLIGHT</span>
+        <span className="search__kind">
+          {al ? <AirlineLogo iata={al.iata} icao={al.icao} name={al.name} size={26} /> : 'FLIGHT'}
+        </span>
         <span className="search__main mono">{a.callsign ?? a.icao24.toUpperCase()}</span>
-        <span className="search__sub">{[a.registration, a.typeCode].filter(Boolean).join(' · ')}</span>
+        <span className="search__sub">{[al?.name, a.registration, a.typeCode].filter(Boolean).join(' · ')}</span>
       </>
     );
   }
@@ -158,7 +163,7 @@ function Row({ r }: { r: SearchPick }) {
           <b className="mono">{a.iata || a.icao}</b> {a.name}
         </span>
         <span className="search__sub">
-          {flag(a.country)} {[a.city, AIRPORT_TYPE_LABEL[a.type]].filter(Boolean).join(' · ')}
+          <Flag cc={a.country} /> {[a.city, AIRPORT_TYPE_LABEL[a.type]].filter(Boolean).join(' · ')}
         </span>
       </>
     );
@@ -169,7 +174,7 @@ function Row({ r }: { r: SearchPick }) {
       <span className="search__kind">PLACE</span>
       <span className="search__main">{p.name}</span>
       <span className="search__sub">
-        {flag(p.countryCode)} {p.detail}
+        <Flag cc={p.countryCode} /> {p.detail}
         {p.population ? ` · pop. ${nf.format(p.population)}` : ''}
       </span>
     </>

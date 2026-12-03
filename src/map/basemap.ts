@@ -41,7 +41,50 @@ function fallbackLayer(): L.TileLayer {
   });
 }
 
-export function addBasemap(map: L.Map) {
+export type BasemapKind = 'dark' | 'satellite' | 'terrain';
+
+const ESRI_ROOT = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const ESRI_CREDIT = `Tiles &copy; <a href="https://www.esri.com">Esri</a>`;
+
+/** Satellite and terrain alternatives, each with its own labels on top. */
+function altLayers(kind: Exclude<BasemapKind, 'dark'>): L.TileLayer[] {
+  const base =
+    kind === 'satellite'
+      ? L.tileLayer(`${ESRI_ROOT}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
+          maxZoom: 19,
+          maxNativeZoom: 17,
+          attribution: `${ESRI_CREDIT}, Maxar, Earthstar Geographics · ${DATA}`,
+          className: 'basemap-satellite',
+        })
+      : L.tileLayer(`${ESRI_ROOT}/Elevation/World_Hillshade_Dark/MapServer/tile/{z}/{y}/{x}`, {
+          maxZoom: 19,
+          maxNativeZoom: 16,
+          attribution: `${ESRI_CREDIT}, USGS, NGA, NASA, CGIAR · ${DATA}`,
+        });
+  const labels = L.tileLayer(
+    kind === 'satellite'
+      ? `${ESRI_ROOT}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`
+      : `${ESRI}/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
+    { maxZoom: 19, maxNativeZoom: 16, pane: 'overlayPane' },
+  );
+  return [base, labels];
+}
+
+/** Adds the dark basemap; returns a function that switches to another basemap. */
+export function addBasemap(map: L.Map): (kind: BasemapKind) => void {
+  let current: L.TileLayer[] = addDark(map);
+  let kind: BasemapKind = 'dark';
+  return (next) => {
+    if (next === kind) return;
+    current.forEach((l) => l.remove());
+    map.getContainer().classList.remove('basemap-inverted');
+    current = next === 'dark' ? addDark(map) : altLayers(next);
+    if (next !== 'dark') current.forEach((l) => l.addTo(map));
+    kind = next;
+  };
+}
+
+function addDark(map: L.Map): L.TileLayer[] {
   const layers = primaryLayers();
   layers.forEach((l) => l.addTo(map));
   map.attributionControl.setPrefix('SkyBrief by <a href="https://github.com/Yoenix13">YOENIX Labs</a> · <a href="https://leafletjs.com">Leaflet</a>');
@@ -59,8 +102,10 @@ export function addBasemap(map: L.Map) {
     detach();
     layers.forEach((l) => l.remove());
     map.getContainer().classList.add('basemap-inverted');
-    fallbackLayer().addTo(map);
+    const fb = fallbackLayer().addTo(map);
+    layers.splice(0, layers.length, fb);
   };
   const detach = () => base.off('tileload', onLoad).off('tileerror', onError);
   base.on('tileload', onLoad).on('tileerror', onError);
+  return layers;
 }
