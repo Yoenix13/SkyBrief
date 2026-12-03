@@ -1852,3 +1852,75 @@ body {
 .fir-label--oceanic span {
   color: #8cc8ff;
 }
+
+/* ---------- 3D view ---------- */
+
+.map3d {
+  background: #05080f;
+}
+
+.map3d--loading {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font: 13px var(--mono);
+}
+
+.map3d__hint {
+  position: fixed;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: #c9d6ea;
+  white-space: nowrap;
+}
+
+.map3d__hint b {
+  color: var(--text);
+}
+
+.map3d .maplibregl-ctrl-bottom-right {
+  bottom: 16px;
+  right: 16px;
+}
+
+.app:has(.panel) .map3d .maplibregl-ctrl-bottom-right {
+  right: 372px;
+}
+
+.map3d .maplibregl-ctrl-group {
+  background: var(--glass-strong);
+  border: 1px solid var(--stroke);
+}
+
+.map3d .maplibregl-ctrl-group button + button {
+  border-top-color: var(--stroke);
+}
+
+.map3d .maplibregl-ctrl-icon {
+  filter: invert(0.85);
+}
+
+.map3d .maplibregl-ctrl-attrib {
+  background: rgba(5, 8, 15, 0.7);
+  color: var(--muted);
+}
+
+.map3d .maplibregl-ctrl-attrib a {
+  color: #aab6c8;
+}
+
+@media (max-width: 640px) {
+  .map3d__hint {
+    display: none;
+  }
+}
+
+/* maplibre-gl.css makes the map container position: relative; keep it full screen. */
+.map3d.maplibregl-map {
+  position: fixed;
+  inset: 0;
+}

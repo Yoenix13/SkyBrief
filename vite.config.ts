@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), openskyProxy(env)],
     build: {
       target: 'es2022',
+      // The 3D view (MapLibre + deck.gl, ~500 KB gzipped) is one lazy chunk, loaded only
+      // when 3D is switched on; the 2D app stays small.
+      chunkSizeWarningLimit: 2000,
       rollupOptions: {
         output: {
           // Leaflet changes rarely; keep it in its own long-cacheable chunk.
