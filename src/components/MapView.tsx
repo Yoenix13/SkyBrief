@@ -5,7 +5,7 @@ import { AircraftLayer } from '../map/AircraftLayer';
 import { AirportLayer } from '../map/AirportLayer';
 import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
-import { WeatherRadar } from '../map/weather';
+import { WeatherLayer } from '../map/WeatherLayer';
 import { ensureSmall, loadMajorAirports, loadRunwayGeometry, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
@@ -37,7 +37,6 @@ interface Props {
   options: MapOptions;
   focus: MapFocus | null;
   userLocation: UserLocation | null;
-  onRadarTime: (unixSec: number | null) => void;
   /** A click on an aircraft, an airport, or anywhere else (a point briefing). */
   onPick: (s: Selection) => void;
   onViewChange: (view: BBox) => void;
@@ -106,7 +105,6 @@ export function MapView({
   options,
   focus,
   userLocation,
-  onRadarTime,
   onPick,
   onViewChange,
 }: Props) {
@@ -122,9 +120,8 @@ export function MapView({
   airportsOn.current = options.airports;
   const mapRef = useRef<L.Map | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
-  const weatherRef = useRef<WeatherRadar | null>(null);
-  const radarCb = useRef(onRadarTime);
-  radarCb.current = onRadarTime;
+  const weatherRef = useRef<WeatherLayer | null>(null);
+  const basemapRef = useRef<((k: MapOptions['basemap']) => void) | null>(null);
   const callbacks = useRef({ onPick, onViewChange });
   callbacks.current = { onPick, onViewChange };
 
@@ -140,7 +137,7 @@ export function MapView({
       preferCanvas: true,
     });
 
-    addBasemap(map);
+    basemapRef.current = addBasemap(map);
 
     const airports = new AirportLayer();
     airportLayerRef.current = airports;
@@ -150,7 +147,8 @@ export function MapView({
     routeRef.current = L.layerGroup().addTo(map);
     markerRef.current = L.layerGroup().addTo(map);
     meRef.current = L.layerGroup().addTo(map);
-    weatherRef.current = new WeatherRadar(map, (t) => radarCb.current(t));
+    const weather = new WeatherLayer(map);
+    weatherRef.current = weather;
     dayNightRef.current = new DayNight(map);
 
     // Airports: the big ones at once, small airfields the first time you zoom in close.
@@ -195,8 +193,12 @@ export function MapView({
       const ap = airportsOn.current && !layer.hovering ? airports.hitTest(e.containerPoint) : null;
       airports.setHover(ap);
       map.getContainer().style.cursor = layer.hovering || ap ? 'pointer' : '';
+      weather.hover(e.containerPoint, e.latlng.wrap());
     });
-    map.on('mouseout', () => airports.setHover(null));
+    map.on('mouseout', () => {
+      airports.setHover(null);
+      weather.clearHover();
+    });
     setMap(map);
 
     const emitView = () => {
@@ -208,8 +210,9 @@ export function MapView({
     emitView();
 
     return () => {
-      weatherRef.current?.disable();
+      weatherRef.current?.destroy();
       weatherRef.current = null;
+      basemapRef.current = null;
       dayNightRef.current?.disable();
       dayNightRef.current = null;
       airportLayerRef.current = null;
@@ -278,10 +281,8 @@ export function MapView({
   }, [userLocation]);
   useEffect(() => layerRef.current?.setLiveMotion(options.liveMotion), [options.liveMotion]);
   useEffect(() => layerRef.current?.setLabels(options.labels), [options.labels]);
-  useEffect(() => {
-    if (options.weather) void weatherRef.current?.enable();
-    else weatherRef.current?.disable();
-  }, [options.weather]);
+  useEffect(() => weatherRef.current?.setMode(options.wx, options.wxLevel), [options.wx, options.wxLevel]);
+  useEffect(() => basemapRef.current?.(options.basemap), [options.basemap]);
 
   // Route lines for the selected flight: flown part faint, remaining part dashed.
   useEffect(() => {

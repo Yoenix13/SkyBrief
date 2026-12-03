@@ -138,3 +138,51 @@ export function ceilingFt(m: Metar): number | null {
   const c = m.clouds.find((l) => ['BKN', 'OVC', 'OVX', 'VV'].includes(l.cover) && l.baseFt != null);
   return c?.baseFt ?? null;
 }
+
+// ---- worldwide summaries for the weather map ---------------------------------------------
+
+/** One METAR station, summarised for the map. `cat`: 0 VFR, 1 MVFR, 2 IFR, 3 LIFR, −1 unknown. */
+export interface Station {
+  id: string;
+  lat: number;
+  lon: number;
+  cat: number;
+  wdir: number | null;
+  wspd: number | null;
+  gust: number | null;
+  vis: number | null;
+  temp: number | null;
+  ceil: number | null;
+  obs: number;
+}
+
+export interface Sigmet {
+  hazard: string;
+  qualifier: string | null;
+  fir: string | null;
+  /** Feet. */
+  base: number | null;
+  top: number | null;
+  from: number;
+  to: number;
+  coords: [number, number][];
+  raw: string;
+}
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`Weather reports unavailable (${res.status})`);
+  return (await res.json()) as T;
+}
+
+/** Every METAR station in the world (about 5,000), from the last hour or so. */
+export async function fetchStations(signal?: AbortSignal): Promise<Station[]> {
+  type Row = [string, number, number, number, number | null, number | null, number | null, number | null, number | null, number | null, number];
+  const rows = await getJson<Row[]>(`${BASE}?all=1`, signal);
+  return rows.map(([id, lat, lon, cat, wdir, wspd, gust, vis, temp, ceil, obs]) => ({ id, lat, lon, cat, wdir, wspd, gust, vis, temp, ceil, obs }));
+}
+
+/** SIGMETs in force now (international and US). */
+export function fetchSigmets(signal?: AbortSignal): Promise<Sigmet[]> {
+  return getJson<Sigmet[]>(`${BASE}?sigmets=1`, signal);
+}

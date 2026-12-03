@@ -6,6 +6,7 @@ import { PointPanel } from './components/PointPanel';
 import { Hud } from './components/Hud';
 import { Toolbar, useMapOptions } from './components/Toolbar';
 import { SearchBox, type SearchPick } from './components/SearchBox';
+import { WeatherLegend } from './components/WeatherLegend';
 import { useAircraftFeed } from './hooks/useAircraftFeed';
 import { useRoute } from './api/routes';
 import type { Airport } from './data/airports';
@@ -31,8 +32,7 @@ export default function App() {
 
   const close = useCallback(() => setSelection(null), []);
   const route = useRoute(selected?.callsign ?? null);
-  const { options, toggle } = useMapOptions();
-  const [radarTime, setRadarTime] = useState<number | null>(null);
+  const { options, toggle, set } = useMapOptions();
 
   const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
     setFocus((f) => ({ lat, lon, zoom, seq: (f?.seq ?? 0) + 1 }));
@@ -89,7 +89,6 @@ export default function App() {
         options={options}
         focus={focus}
         userLocation={userLocation}
-        onRadarTime={setRadarTime}
         onPick={setSelection}
         onViewChange={feed.setView}
       />
@@ -103,7 +102,10 @@ export default function App() {
         error={feed.error}
       />
       <SearchBox aircraft={feed.aircraft} onPick={onSearch} />
-      <Toolbar options={options} onToggle={toggle} radarTime={radarTime} onLocate={locate} locating={locating} />
+      <Toolbar options={options} onToggle={toggle} onSet={set} onLocate={locate} locating={locating} />
+      {options.wx !== 'off' && (
+        <WeatherLegend mode={options.wx} level={options.wxLevel} onLevel={(l) => set('wxLevel', l)} onClose={() => set('wx', 'off')} />
+      )}
       {selected && (
         <AircraftPanel key={selected.icao24} aircraft={selected} route={route} live={!!live} onClose={close} />
       )}
