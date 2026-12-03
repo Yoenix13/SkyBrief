@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AircraftLayer } from '../map/AircraftLayer';
+import { addBasemap } from '../map/basemap';
 import type { Aircraft, BBox } from '../types';
 
 interface Props {
@@ -56,12 +57,7 @@ export function MapView({ aircraft, selectedId, onSelect, onViewChange }: Props)
       preferCanvas: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a> · Data <a href="https://opensky-network.org">OpenSky Network</a>',
-    }).addTo(map);
+    addBasemap(map);
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 

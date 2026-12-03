@@ -27,20 +27,31 @@ OPENSKY_CLIENT_ID=...
 OPENSKY_CLIENT_SECRET=...
 ```
 
-The credentials are read only by the dev/preview server's proxy and are never sent to the browser.
-For static hosting, serve `/api/opensky/states/all` from your own backend or reverse proxy, or point
+(`clientId` / `clientSecret` are accepted too.) The credentials are read only by the server-side
+proxy and are never sent to the browser.
+
+### Deploying to Vercel
+
+Import the repo in Vercel (it detects Vite). `api/opensky/states/all.ts` deploys automatically as a
+Vercel Function serving `/api/opensky/states/all`, so the app works with no extra setup. Add the two
+OpenSky variables under Project → Settings → Environment Variables; without them it runs anonymously.
+Variables scoped to Production only are not available to Preview deployments (e.g. pull requests).
+
+On other static hosts, serve `/api/opensky/states/all` from your own backend, or point
 `VITE_OPENSKY_BASE` at another endpoint.
 
 ## Code structure
 
 ```
-server/openskyProxy.ts       Vite plugin: /api/opensky → OpenSky (OAuth2 token cache, param allow-list)
+api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
+server/openskyProxy.ts       Vite plugin that runs the same proxy in dev / preview
 src/
   main.tsx, App.tsx          Entry + top-level state (selected aircraft, last-known fallback)
   types.ts                   Aircraft, BBox, FeedStatus
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   hooks/useAircraftFeed.ts   15 s polling for the current view (no overlap, backoff, pauses when tab hidden)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
+  map/basemap.ts             Dark basemap (Esri, no key) with OpenStreetMap fallback; VITE_TILE_URL to override
   map/AircraftLayer.ts       Custom Leaflet layer: draws every aircraft on one canvas, hit-tests clicks
   components/MapView.tsx     Creates the Leaflet map once; pushes data into the layer
   components/AircraftPanel.tsx  Selected-aircraft instruments
