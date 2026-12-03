@@ -1817,3 +1817,38 @@ body {
 .toolbar:has(.wxmenu) {
   z-index: 1200;
 }
+
+/* ---------- FIR boundaries ---------- */
+
+.fir-label {
+  pointer-events: none;
+}
+
+.fir-label b,
+.fir-label span {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px #05080f,
+    0 0 6px #05080f;
+}
+
+.fir-label b {
+  top: -14px;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.08em;
+  color: #c3b8ff;
+}
+
+.fir-label span {
+  top: 0;
+  font: 500 10px var(--sans);
+  color: rgba(195, 184, 255, 0.75);
+}
+
+.fir-label--oceanic b,
+.fir-label--oceanic span {
+  color: #8cc8ff;
+}

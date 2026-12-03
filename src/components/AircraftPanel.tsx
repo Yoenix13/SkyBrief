@@ -7,6 +7,7 @@ import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import { AirlineLogo, Flag } from './badges';
 import { airlineForCallsign, countryForAddress, radioCallsign, useReference } from '../data/reference';
 import { loaded } from '../data/airports';
+import { firLabel, useFir } from '../data/firs';
 import {
   EMERGENCY_SQUAWKS,
   altitudeColor,
@@ -49,6 +50,7 @@ const CATEGORY: Record<string, string> = {
 };
 
 export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
+  const fir = useFir(a.lat, a.lon);
   useEscape(onClose);
 
   const d = a.details ?? {};
@@ -155,6 +157,11 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
       </Section>
 
       <Section title="Position" icon="pin">
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
+        <Fact
+          k="Airspace level"
+          v={a.onGround || a.baroAltitude == null ? null : a.baroAltitude > 7468 ? 'Upper (UIR, usually above FL245)' : 'Lower (FIR)'}
+        />
         <Fact k="Latitude" v={formatCoord(a.lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(a.lon, 'E', 'W')} />
         <Fact k="Position source" v={a.positionSource} />

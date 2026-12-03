@@ -9,12 +9,13 @@ export interface MapOptions {
   liveMotion: boolean;
   labels: boolean;
   trails: boolean;
+  firs: boolean;
   wx: WxMode;
   wxLevel: WxLevel;
   basemap: BasemapKind;
 }
 
-type Toggle = 'airports' | 'dayNight' | 'liveMotion' | 'labels' | 'trails';
+type Toggle = 'airports' | 'dayNight' | 'liveMotion' | 'labels' | 'trails' | 'firs';
 
 const KEY = 'skybrief:options';
 const DEFAULTS: MapOptions = {
@@ -23,6 +24,7 @@ const DEFAULTS: MapOptions = {
   liveMotion: true,
   labels: true,
   trails: false,
+  firs: false,
   wx: 'off',
   wxLevel: 'sfc',
   basemap: 'dark',
@@ -108,10 +110,10 @@ export function Toolbar({ options, onToggle, onSet, onLocate, locating, children
     <div className="toolbar glass" role="toolbar" aria-label="Map options">
       <div className="tool-wrap" ref={wrap}>
         <button
-          className={`tool ${info || options.basemap !== 'dark' ? 'tool--on' : ''}`}
+          className={`tool ${info || options.basemap !== 'dark' || options.firs ? 'tool--on' : ''}`}
           aria-haspopup="menu"
           aria-expanded={menu}
-          title="Weather maps and map style"
+          title="Weather maps, airspace and map style"
           onClick={() => setMenu((m) => !m)}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -152,6 +154,19 @@ export function Toolbar({ options, onToggle, onSet, onLocate, locating, children
                 Turn weather off
               </button>
             )}
+            <div className="wxmenu__group">
+              <div className="wxmenu__title">Airspace</div>
+              <button
+                role="menuitemcheckbox"
+                aria-checked={options.firs}
+                className={`wxmenu__item ${options.firs ? 'wxmenu__item--on' : ''}`}
+                onClick={() => onToggle('firs')}
+              >
+                <Icon name="shield" size={16} />
+                <span className="wxmenu__label">FIR boundaries</span>
+                <span className="wxmenu__short">Which air traffic control centre covers each region</span>
+              </button>
+            </div>
             <div className="wxmenu__group">
               <div className="wxmenu__title">Map style</div>
               <div className="seg" role="radiogroup" aria-label="Map style">

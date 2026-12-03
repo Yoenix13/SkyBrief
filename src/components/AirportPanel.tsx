@@ -19,6 +19,7 @@ import {
 import { ceilingFt } from '../api/metar';
 import { CloseButton, Fact, Instrument, Note, Section, SectionTitle, useEscape } from './ui';
 import { Flag } from './badges';
+import { firLabel, useFir } from '../data/firs';
 
 interface Props {
   airport: Airport;
@@ -35,6 +36,7 @@ const FREQ_ORDER = ['ATIS', 'AWOS', 'ASOS', 'CLD', 'DEL', 'GND', 'TWR', 'CTAF', 
 
 export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose }: Props) {
   useEscape(onClose);
+  const fir = useFir(ap.lat, ap.lon);
   const key = ap.ident;
   const details = useAsync(key, () => loadAirportDetails(ap));
   const metars = useAsync(key, (signal) => fetchMetars([ap.icao], signal));
@@ -162,6 +164,7 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
         <Fact k="Latitude" v={formatCoord(ap.lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(ap.lon, 'E', 'W')} />
         <Fact k="Scheduled airline service" v={ap.scheduled ? 'Yes' : 'No'} />
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
         <Fact k="Country" v={<><Flag cc={ap.country} /> {country?.name ?? ap.country}</>} />
       </Section>
 

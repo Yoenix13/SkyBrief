@@ -8,6 +8,7 @@ import type { Aircraft } from '../types';
 import { MetarBlock, NearbyTraffic, SunAndTime, WindsAloft, deg3, ftFromM, visText, windText } from './briefing';
 import { CloseButton, Fact, Instrument, Note, Section, SectionTitle, useEscape } from './ui';
 import { Flag } from './badges';
+import { firLabel, useFir } from '../data/firs';
 
 interface Props {
   lat: number;
@@ -40,6 +41,7 @@ function capeText(j: number): string {
 
 /** Briefing for any point on Earth: place, weather, winds aloft, airports and traffic nearby. */
 export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft, onSelectAirport, onClose }: Props) {
+  const fir = useFir(lat, lon);
   useEscape(onClose);
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   const place = useAsync(key, (signal) => reverseGeocode(lat, lon, signal));
@@ -186,6 +188,7 @@ export function PointPanel({ lat, lon, source, name, aircraft, onSelectAircraft,
       )}
 
       <Section title="Position" icon="pin">
+        <Fact k="Airspace (FIR)" v={fir ? `${fir.id} · ${firLabel(fir)}` : null} />
         <Fact k="Latitude" v={formatCoord(lat, 'N', 'S')} />
         <Fact k="Longitude" v={formatCoord(lon, 'E', 'W')} />
         <Fact k="Ground elevation" v={w?.elevationM != null ? `${nf.format(ftFromM(w.elevationM))} ft · ${nf.format(w.elevationM)} m` : null} />

@@ -6,6 +6,8 @@ import { AirportLayer } from '../map/AirportLayer';
 import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
 import { WeatherLayer } from '../map/WeatherLayer';
+import { FirLayer } from '../map/FirLayer';
+import { firAt, loadFirs } from '../data/firs';
 import { ensureSmall, loadMajorAirports, loadRunwayGeometry, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
@@ -121,6 +123,7 @@ export function MapView({
   const mapRef = useRef<L.Map | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
   const weatherRef = useRef<WeatherLayer | null>(null);
+  const firRef = useRef<FirLayer | null>(null);
   const basemapRef = useRef<((k: MapOptions['basemap']) => void) | null>(null);
   const callbacks = useRef({ onPick, onViewChange });
   callbacks.current = { onPick, onViewChange };
@@ -149,6 +152,7 @@ export function MapView({
     meRef.current = L.layerGroup().addTo(map);
     const weather = new WeatherLayer(map);
     weatherRef.current = weather;
+    firRef.current = new FirLayer(map);
     dayNightRef.current = new DayNight(map);
 
     // Airports: the big ones at once, small airfields the first time you zoom in close.
@@ -210,6 +214,8 @@ export function MapView({
     emitView();
 
     return () => {
+      firRef.current?.destroy();
+      firRef.current = null;
       weatherRef.current?.destroy();
       weatherRef.current = null;
       basemapRef.current = null;
@@ -284,6 +290,20 @@ export function MapView({
   useEffect(() => layerRef.current?.setTrails(options.trails), [options.trails]);
   useEffect(() => weatherRef.current?.setMode(options.wx, options.wxLevel), [options.wx, options.wxLevel]);
   useEffect(() => basemapRef.current?.(options.basemap), [options.basemap]);
+  useEffect(() => {
+    if (options.firs) void firRef.current?.enable();
+    else firRef.current?.disable();
+  }, [options.firs]);
+  // Highlight the FIR of whatever is selected (checked again as the aircraft moves).
+  const focusLat = selected?.lat ?? (selection?.kind === 'airport' ? selection.airport.lat : selection?.kind === 'point' ? selection.lat : null);
+  const focusLon = selected?.lon ?? (selection?.kind === 'airport' ? selection.airport.lon : selection?.kind === 'point' ? selection.lon : null);
+  const focusKey = focusLat == null ? null : `${focusLat.toFixed(2)},${focusLon!.toFixed(2)}`;
+  useEffect(() => {
+    if (!options.firs) return;
+    if (focusLat == null || focusLon == null) return firRef.current?.setHighlight(null);
+    void loadFirs().then(() => firRef.current?.setHighlight(firAt(focusLat, focusLon)), () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, options.firs]);
 
   // Route lines for the selected flight: flown part faint, remaining part dashed.
   useEffect(() => {
