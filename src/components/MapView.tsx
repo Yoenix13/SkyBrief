@@ -2,25 +2,48 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AircraftLayer } from '../map/AircraftLayer';
+import { AirportLayer } from '../map/AirportLayer';
+import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
 import { WeatherRadar } from '../map/weather';
+import { ensureSmall, loadMajorAirports, type Airport } from '../data/airports';
 import type { Route } from '../api/routes';
 import type { MapOptions } from './Toolbar';
-import type { Aircraft, BBox, Coverage } from '../types';
+import { MapInfo } from './MapInfo';
+import type { Aircraft, BBox, Coverage, Selection } from '../types';
+
+/** A request to move the map; `seq` changes for every request, even to the same place. */
+export interface MapFocus {
+  lat: number;
+  lon: number;
+  zoom: number;
+  seq: number;
+}
+
+export interface UserLocation {
+  lat: number;
+  lon: number;
+  accuracyM: number;
+}
 
 interface Props {
   aircraft: Aircraft[];
-  /** Circle the data covers (adsb.lol), drawn as a ring; null = the whole view. */
+  /** Circle the data covers (adsb.fi / adsb.lol), drawn as a ring; null = the whole view. */
   coverage: Coverage | null;
-  selectedId: string | null;
+  selection: Selection | null;
   /** The selected aircraft and its route, for the route lines. */
   selected: Aircraft | null;
   route: Route | null;
   options: MapOptions;
+  focus: MapFocus | null;
+  userLocation: UserLocation | null;
   onRadarTime: (unixSec: number | null) => void;
-  onSelect: (icao24: string | null) => void;
+  /** A click on an aircraft, an airport, or anywhere else (a point briefing). */
+  onPick: (s: Selection) => void;
   onViewChange: (view: BBox) => void;
 }
+
+const SMALL_AIRPORTS_ZOOM = 8;
 
 const VIEW_KEY = 'skybrief:view';
 const DEFAULT_VIEW = { lat: 48.5, lng: 8.5, zoom: 6 };
@@ -84,9 +107,29 @@ function greatCircle(a: L.LatLngTuple, b: L.LatLngTuple, steps = 64): L.LatLngTu
   return pts;
 }
 
-export function MapView({ aircraft, coverage, selectedId, selected, route, options, onRadarTime, onSelect, onViewChange }: Props) {
+export function MapView({
+  aircraft,
+  coverage,
+  selection,
+  selected,
+  route,
+  options,
+  focus,
+  userLocation,
+  onRadarTime,
+  onPick,
+  onViewChange,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<AircraftLayer | null>(null);
+  const airportLayerRef = useRef<AirportLayer | null>(null);
+  const dayNightRef = useRef<DayNight | null>(null);
+  const markerRef = useRef<L.LayerGroup | null>(null);
+  const meRef = useRef<L.LayerGroup | null>(null);
+  const [map, setMap] = useState<L.Map | null>(null);
+  const [zoom, setZoom] = useState(0);
+  const airportsOn = useRef(options.airports);
+  airportsOn.current = options.airports;
   const mapRef = useRef<L.Map | null>(null);
   const ringRef = useRef<L.Circle | null>(null);
   const routeRef = useRef<L.LayerGroup | null>(null);
@@ -96,8 +139,8 @@ export function MapView({ aircraft, coverage, selectedId, selected, route, optio
   const coverageRef = useRef(coverage);
   coverageRef.current = coverage;
   const [outsideCoverage, setOutsideCoverage] = useState(false);
-  const callbacks = useRef({ onSelect, onViewChange });
-  callbacks.current = { onSelect, onViewChange };
+  const callbacks = useRef({ onPick, onViewChange });
+  callbacks.current = { onPick, onViewChange };
 
   useEffect(() => {
     const start = loadView();
@@ -113,13 +156,53 @@ export function MapView({ aircraft, coverage, selectedId, selected, route, optio
 
     addBasemap(map);
 
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-
-    const layer = new AircraftLayer((id) => callbacks.current.onSelect(id)).addTo(map);
+    const airports = new AirportLayer();
+    airportLayerRef.current = airports;
+    const layer = new AircraftLayer().addTo(map);
     layerRef.current = layer;
     mapRef.current = map;
     routeRef.current = L.layerGroup().addTo(map);
+    markerRef.current = L.layerGroup().addTo(map);
+    meRef.current = L.layerGroup().addTo(map);
     weatherRef.current = new WeatherRadar(map, (t) => radarCb.current(t));
+    dayNightRef.current = new DayNight(map);
+
+    // Airports: the big ones at once, small airfields the first time you zoom in close.
+    let major: Airport[] = [];
+    let smallLoaded = false;
+    loadMajorAirports()
+      .then((d) => {
+        major = d.airports;
+        if (!smallLoaded) airports.setAirports(major);
+      })
+      .catch(() => {});
+    const maybeLoadSmall = () => {
+      if (smallLoaded || !airportsOn.current || map.getZoom() < SMALL_AIRPORTS_ZOOM) return;
+      smallLoaded = true;
+      void Promise.all([loadMajorAirports(), ensureSmall()])
+        .then(([m, small]) => airports.setAirports([...m.airports, ...small]))
+        .catch(() => (smallLoaded = false));
+    };
+    map.on('zoomend', maybeLoadSmall);
+    map.on('zoomend', () => setZoom(map.getZoom()));
+    setZoom(map.getZoom());
+
+    // One place decides what a click means: aircraft first, then airport, else the point itself.
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const id = layer.pick(e.containerPoint);
+      if (id) return callbacks.current.onPick({ kind: 'aircraft', id });
+      const ap = airportsOn.current ? airports.hitTest(e.containerPoint) : null;
+      if (ap) return callbacks.current.onPick({ kind: 'airport', airport: ap });
+      const ll = e.latlng.wrap();
+      callbacks.current.onPick({ kind: 'point', lat: ll.lat, lon: ll.lng, source: 'map' });
+    });
+    map.on('mousemove', (e: L.LeafletMouseEvent) => {
+      const ap = airportsOn.current && !layer.hovering ? airports.hitTest(e.containerPoint) : null;
+      airports.setHover(ap);
+      map.getContainer().style.cursor = layer.hovering || ap ? 'pointer' : '';
+    });
+    map.on('mouseout', () => airports.setHover(null));
+    setMap(map);
 
     const emitView = () => {
       callbacks.current.onViewChange(toBBox(map));
@@ -136,6 +219,10 @@ export function MapView({ aircraft, coverage, selectedId, selected, route, optio
     return () => {
       weatherRef.current?.disable();
       weatherRef.current = null;
+      dayNightRef.current?.disable();
+      dayNightRef.current = null;
+      airportLayerRef.current = null;
+      setMap(null);
       map.remove();
       routeRef.current = null;
       layerRef.current = null;
@@ -144,8 +231,61 @@ export function MapView({ aircraft, coverage, selectedId, selected, route, optio
     };
   }, []);
 
+  const selectedId = selection?.kind === 'aircraft' ? selection.id : null;
+  const selectedAirport = selection?.kind === 'airport' ? selection.airport.ident : null;
   useEffect(() => layerRef.current?.setAircraft(aircraft), [aircraft]);
   useEffect(() => layerRef.current?.setSelected(selectedId), [selectedId]);
+  useEffect(() => airportLayerRef.current?.setSelected(selectedAirport), [selectedAirport]);
+  useEffect(() => {
+    const m = mapRef.current;
+    const l = airportLayerRef.current;
+    if (!m || !l) return;
+    if (options.airports) {
+      l.addTo(m);
+      m.fire('zoomend'); // load small airfields if already zoomed in
+    } else l.remove();
+  }, [options.airports]);
+  useEffect(() => {
+    if (options.dayNight) dayNightRef.current?.enable();
+    else dayNightRef.current?.disable();
+  }, [options.dayNight]);
+
+  // Fly to a searched place, an airport, or the user's location.
+  useEffect(() => {
+    if (!focus) return;
+    mapRef.current?.flyTo([focus.lat, focus.lon], focus.zoom, { duration: 1.2 });
+  }, [focus]);
+
+  // Pin for a point briefing.
+  const pointKey = selection?.kind === 'point' ? `${selection.lat},${selection.lon}` : null;
+  useEffect(() => {
+    const g = markerRef.current;
+    if (!g) return;
+    g.clearLayers();
+    if (selection?.kind !== 'point' || selection.source === 'gps') return;
+    L.marker([selection.lat, selection.lon], {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [18, 18], iconAnchor: [9, 9] }),
+    }).addTo(g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointKey]);
+
+  // "You are here": pulsing dot plus the accuracy circle.
+  useEffect(() => {
+    const g = meRef.current;
+    if (!g) return;
+    g.clearLayers();
+    if (!userLocation) return;
+    const ll: L.LatLngTuple = [userLocation.lat, userLocation.lon];
+    if (userLocation.accuracyM < 20_000)
+      L.circle(ll, { radius: userLocation.accuracyM, interactive: false, color: '#4cc3ff', weight: 1, opacity: 0.5, fillOpacity: 0.08 }).addTo(g);
+    L.marker(ll, {
+      interactive: false,
+      keyboard: false,
+      icon: L.divIcon({ className: 'me', html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 8] }),
+    }).addTo(g);
+  }, [userLocation]);
   useEffect(() => layerRef.current?.setLiveMotion(options.liveMotion), [options.liveMotion]);
   useEffect(() => layerRef.current?.setLabels(options.labels), [options.labels]);
   useEffect(() => {
@@ -201,6 +341,7 @@ export function MapView({ aircraft, coverage, selectedId, selected, route, optio
   return (
     <>
       <div ref={containerRef} className="map" role="application" aria-label="Live air traffic map" />
+      {map && <MapInfo map={map} zoom={zoom} />}
       {outsideCoverage && coverage && (
         <div className="coverage-hint glass" role="status">
           Showing traffic within {coverage.radiusNm} NM of the map centre · zoom in or pan to look elsewhere

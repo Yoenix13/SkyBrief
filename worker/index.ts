@@ -1,5 +1,5 @@
 /**
- * Cloudflare Worker: OpenSky and adsb.lol proxy (a backup for the Vercel Functions).
+ * Cloudflare Worker: OpenSky, adsb.lol and adsb.fi proxy (a backup for the Vercel Functions).
  *
  * OpenSky blocks requests from AWS (where Vercel Functions run) and doesn't allow browsers
  * on other sites to read its API directly (CORS), so the deployed app fetches through this
@@ -11,6 +11,8 @@
  */
 import { handleStates } from '../api/opensky/states/all.ts';
 import { handleAdsb } from '../api/adsb.ts';
+import { handleAdsbFi } from '../api/adsbfi.ts';
+import { handleMetar } from '../api/metar.ts';
 
 interface Env {
   ALLOWED_ORIGINS?: string; // comma-separated
@@ -37,6 +39,8 @@ export default {
     const routes: Record<string, () => Promise<Response>> = {
       '/states/all': () => handleStates(request, env), // OpenSky
       '/adsb': () => handleAdsb(request), // adsb.lol
+      '/adsbfi': () => handleAdsbFi(request), // adsb.fi
+      '/metar': () => handleMetar(request), // aviationweather.gov
     };
     const route = routes[url.pathname];
     if (request.method !== 'GET' || !route) {

@@ -423,6 +423,13 @@ body {
   font-variant-numeric: tabular-nums;
   color: var(--accent);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Briefing panels: longer values (winds, visibility), so a smaller readout. */
+.instruments--compact .instrument__value {
+  font-size: 15px;
 }
 
 .instrument__row .instrument__value {
@@ -468,7 +475,12 @@ body {
   font-size: 12.5px;
   color: var(--text);
   text-align: right;
-  white-space: pre;
+  white-space: pre-wrap;
+  min-width: 0;
+}
+
+.fact dt {
+  flex: none;
 }
 
 /* ---------- Small screens: panel becomes a bottom sheet ---------- */
@@ -690,6 +702,535 @@ body {
     left: 10px;
   }
   .tool span {
+    display: none;
+  }
+}
+
+/* ---------- Airports layer ---------- */
+
+.airport-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 440; /* just below the aircraft canvas */
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+/* ---------- Search ---------- */
+
+.search {
+  position: fixed;
+  top: 140px;
+  left: 16px;
+  z-index: 1001;
+  width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+
+.search__icon {
+  color: var(--muted);
+  flex: none;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: 13px var(--sans);
+}
+
+.search input::placeholder {
+  color: var(--muted);
+}
+
+.search:focus-within {
+  border-color: rgba(54, 227, 196, 0.45);
+}
+
+.search__kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 5px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.search__results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.search__item {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.search__item--active {
+  background: rgba(54, 227, 196, 0.1);
+}
+
+.search__kind {
+  grid-row: span 2;
+  align-self: center;
+  font: 600 9.5px var(--sans);
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+}
+
+.search__main {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search__main b {
+  color: #fff;
+  margin-right: 4px;
+}
+
+.search__sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Toolbar states ---------- */
+
+.tool--busy {
+  color: var(--cyan);
+}
+
+.tool--error {
+  color: var(--amber);
+}
+
+/* ---------- Map readout: coordinates, scale, zoom ---------- */
+
+.mapinfo {
+  position: fixed;
+  right: 16px;
+  bottom: 28px;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 8px 10px;
+  transition: right 200ms;
+}
+
+.app:has(.panel) .mapinfo {
+  right: 372px;
+}
+
+.mapinfo__coords {
+  font-size: 11px;
+  color: #c9d6ea;
+}
+
+.mapinfo__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mapinfo__scale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-size: 10.5px;
+  color: #b9c6da;
+}
+
+.mapinfo__bar {
+  height: 6px;
+  border: 1.5px solid #c9d6ea;
+  border-top: 0;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.zoom__btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: 600 16px/1 var(--sans);
+  cursor: pointer;
+}
+
+.zoom__btn:hover:not(:disabled) {
+  border-color: rgba(54, 227, 196, 0.5);
+  color: var(--cyan);
+}
+
+.zoom__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.zoom__level {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  padding: 0 6px;
+  min-width: 64px;
+}
+
+.zoom__label {
+  font: 600 9px var(--sans);
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.zoom__level .mono {
+  font-size: 15px;
+  color: var(--cyan);
+}
+
+.zoom__track {
+  grid-column: span 2;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.zoom__track span {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+}
+
+/* ---------- Map markers ---------- */
+
+.pin span,
+.me span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.pin span {
+  border: 2px solid #4cc3ff;
+  background: rgba(76, 195, 255, 0.2);
+  box-shadow: 0 0 0 4px rgba(76, 195, 255, 0.15);
+}
+
+.me span {
+  background: #4cc3ff;
+  border: 2px solid #fff;
+  animation: me-pulse 2s infinite;
+}
+
+@keyframes me-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(76, 195, 255, 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(76, 195, 255, 0);
+  }
+}
+
+/* ---------- Airport / location briefing ---------- */
+
+.panel__callsign--place {
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.panel__iata {
+  color: var(--muted);
+  font-size: 0.6em;
+}
+
+.panel__name {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--chip);
+  color: var(--chip);
+  font: 700 10px var(--mono);
+  letter-spacing: 0.06em;
+  vertical-align: 1px;
+}
+
+.wx-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.wx-head .mono {
+  color: var(--text);
+}
+
+.raw {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--stroke);
+  font: 11px/1.5 var(--mono);
+  color: #c9d6ea;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.raw__label {
+  margin-top: 8px;
+  font: 600 9.5px var(--sans);
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.rwy-wind {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(54, 227, 196, 0.25);
+  background: rgba(54, 227, 196, 0.06);
+}
+
+.rwy-wind__label {
+  font: 600 9.5px var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.rwy-wind__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+
+.rwy-wind__end {
+  font-size: 18px;
+  color: #fff;
+}
+
+.rwy-wind__comp {
+  font-size: 12px;
+  color: #c9d6ea;
+}
+
+.rwys,
+.traffic {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rwy {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+}
+
+.rwy__id {
+  color: #fff;
+}
+
+.rwy__dim {
+  color: #c9d6ea;
+}
+
+.rwy__meta {
+  color: var(--muted);
+  text-align: right;
+}
+
+.freq__type {
+  display: inline-block;
+  min-width: 38px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.aloft {
+  width: 100%;
+  border-collapse: collapse;
+  font: 11.5px var(--mono);
+}
+
+.aloft th {
+  padding: 4px 0;
+  text-align: left;
+  font: 600 9.5px var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.aloft td {
+  padding: 5px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  color: #dbe4f3;
+}
+
+.traffic__row {
+  display: grid;
+  grid-template-columns: 8px 70px 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: transparent;
+  color: var(--text);
+  font: 12px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.traffic__row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.traffic__row i {
+  grid-row: span 2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.traffic__cs {
+  color: #fff;
+}
+
+.traffic__type,
+.traffic__gs {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.traffic__dist {
+  grid-column: 3 / 4;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.traffic__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.traffic__row--ap .traffic__type {
+  text-align: right;
+}
+
+.ap-dot {
+  border: 1.5px solid #a9b8cf;
+}
+
+.ap-dot--0 {
+  border-color: #e8eefc;
+  background: #0b1220;
+}
+
+.ap-dot--2,
+.ap-dot--3 {
+  background: #6f7f97;
+  border-color: #6f7f97;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.links a {
+  padding: 6px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 8px;
+  color: var(--cyan);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.links a:hover {
+  background: rgba(54, 227, 196, 0.08);
+}
+
+.panel__credit {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .search {
+    top: 112px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+  }
+  .mapinfo {
+    right: 10px;
+    bottom: 22px;
+  }
+  .mapinfo__coords {
+    display: none;
+  }
+  .app:has(.panel) .mapinfo {
     display: none;
   }
 }

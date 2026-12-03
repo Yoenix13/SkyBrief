@@ -44,6 +44,7 @@ function fallbackLayer(): L.TileLayer {
 export function addBasemap(map: L.Map) {
   const layers = primaryLayers();
   layers.forEach((l) => l.addTo(map));
+  map.attributionControl.setPrefix('SkyBrief by <a href="https://github.com/Yoenix13">YOENIX Labs</a> · <a href="https://leafletjs.com">Leaflet</a>');
 
   // Fall back only if the base layer never manages to load a single tile.
   const base = layers[0];

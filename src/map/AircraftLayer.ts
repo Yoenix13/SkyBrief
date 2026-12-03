@@ -87,8 +87,14 @@ export class AircraftLayer extends L.Layer {
   private hitIdx = new Int32Array(0);
   private hitCount = 0;
 
-  constructor(private onSelect: (icao24: string | null) => void) {
-    super();
+  /** Id of the aircraft under a container point, if any (the map decides what a click does). */
+  pick(p: L.Point): string | null {
+    const idx = this.hitTest(p);
+    return idx >= 0 ? this.aircraft[idx].icao24 : null;
+  }
+
+  get hovering(): boolean {
+    return this.hoveredIdx >= 0;
   }
 
   setAircraft(list: Aircraft[]) {
@@ -141,7 +147,6 @@ export class AircraftLayer extends L.Layer {
       zoomanim: this.onZoomAnim,
       zoomend: this.onZoomEnd,
       resize: this.resize,
-      click: this.onClick,
       mousemove: this.onMouseMove,
       mouseout: this.onMouseOut,
     } as unknown as { [name: string]: L.LeafletEventHandlerFn };
@@ -179,23 +184,16 @@ export class AircraftLayer extends L.Layer {
     this.requestDraw();
   };
 
-  private onClick = (e: L.LeafletMouseEvent) => {
-    const idx = this.hitTest(e.containerPoint);
-    this.onSelect(idx >= 0 ? this.aircraft[idx].icao24 : null);
-  };
-
   private onMouseMove = (e: L.LeafletMouseEvent) => {
     const idx = this.hitTest(e.containerPoint);
     if (idx === this.hoveredIdx) return;
     this.hoveredIdx = idx;
-    this._map.getContainer().style.cursor = idx >= 0 ? 'pointer' : '';
     this.requestDraw();
   };
 
   private onMouseOut = () => {
     if (this.hoveredIdx === -1) return;
     this.hoveredIdx = -1;
-    this._map.getContainer().style.cursor = '';
     this.requestDraw();
   };
 

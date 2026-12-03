@@ -1,8 +1,9 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import type { Aircraft } from '../types';
 import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
 import { useNow } from '../hooks/useNow';
+import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import {
   EMERGENCY_SQUAWKS,
   altitudeColor,
@@ -45,11 +46,7 @@ const CATEGORY: Record<string, string> = {
 };
 
 export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const d = a.details ?? {};
   const accent = altitudeColor(a.baroAltitude, a.onGround);
@@ -72,11 +69,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
             {[airline, a.registration, a.typeCode].filter(Boolean).join(' · ') || a.icao24.toUpperCase()}
           </div>
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close details (Esc)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
+        <CloseButton onClose={onClose} />
       </header>
 
       {emergency && (
@@ -134,7 +127,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
 
       <Section title="Aircraft">
         <Fact k="Registration" v={a.registration} />
-        <Fact k="Type" v={a.typeCode} />
+        <Fact k="Type" v={[a.typeCode, a.typeName].filter(Boolean).join(' · ') || null} />
         <Fact k="Category" v={d.category ? `${d.category} · ${CATEGORY[d.category] ?? 'other'}` : null} />
         <Fact k="ICAO address" v={a.icao24.toUpperCase()} />
         <Fact k="Squawk" v={a.squawk} />
@@ -191,40 +184,6 @@ function Endpoint({ ap, align }: { ap: { icao: string; iata: string | null; city
       <div className="route__code">{ap.iata ?? ap.icao}</div>
       <div className="route__city">{ap.city || ap.name}</div>
       <div className="route__icao">{ap.icao}</div>
-    </div>
-  );
-}
-
-function Instrument({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="instrument">
-      <div className="instrument__label">{label}</div>
-      <div className="instrument__value">{value}</div>
-      <div className="instrument__sub">{sub}</div>
-    </div>
-  );
-}
-
-/** A titled group of rows; hidden entirely when none of its rows has a value. */
-function Section({ title, children }: { title: string; children: ReactNode[] }) {
-  const rows = children.filter((c) => {
-    const v = (c as { props?: { v?: unknown } })?.props?.v;
-    return v !== null && v !== undefined && v !== '' && v !== '—';
-  });
-  if (rows.length === 0) return null;
-  return (
-    <section className="section">
-      <h3 className="section__title">{title}</h3>
-      <dl className="facts">{rows}</dl>
-    </section>
-  );
-}
-
-function Fact({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="fact">
-      <dt>{k}</dt>
-      <dd className="mono">{v}</dd>
     </div>
   );
 }

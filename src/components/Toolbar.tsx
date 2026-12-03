@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 
 export interface MapOptions {
+  airports: boolean;
   weather: boolean;
+  dayNight: boolean;
   liveMotion: boolean;
   labels: boolean;
 }
 
 const KEY = 'skybrief:options';
-const DEFAULTS: MapOptions = { weather: false, liveMotion: true, labels: true };
+const DEFAULTS: MapOptions = { airports: true, weather: false, dayNight: false, liveMotion: true, labels: true };
 
 /** Map options, remembered between visits. */
 export function useMapOptions() {
@@ -27,14 +29,28 @@ interface Props {
   options: MapOptions;
   onToggle: (k: keyof MapOptions) => void;
   radarTime: number | null;
+  onLocate: () => void;
+  locating: 'idle' | 'busy' | 'error';
 }
 
 const BUTTONS: { key: keyof MapOptions; label: string; hint: string; icon: string }[] = [
+  {
+    key: 'airports',
+    label: 'Airports',
+    hint: 'Every airport in the world: big ones first, small airfields as you zoom in',
+    icon: 'M12 3v18M5 9l7 3 7-3M8 19l4-1.5 4 1.5',
+  },
   {
     key: 'weather',
     label: 'Weather',
     hint: 'Precipitation radar',
     icon: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18zM9 21l1-2M13 21l1-2',
+  },
+  {
+    key: 'dayNight',
+    label: 'Day/Night',
+    hint: 'Shade the part of the world where the sun is down',
+    icon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   },
   {
     key: 'liveMotion',
@@ -50,7 +66,7 @@ const BUTTONS: { key: keyof MapOptions; label: string; hint: string; icon: strin
   },
 ];
 
-export function Toolbar({ options, onToggle, radarTime }: Props) {
+export function Toolbar({ options, onToggle, radarTime, onLocate, locating }: Props) {
   return (
     <div className="toolbar glass" role="toolbar" aria-label="Map options">
       {BUTTONS.map((b) => (
@@ -67,6 +83,22 @@ export function Toolbar({ options, onToggle, radarTime }: Props) {
           <span>{b.label}</span>
         </button>
       ))}
+      <button
+        className={`tool ${locating === 'busy' ? 'tool--busy' : ''} ${locating === 'error' ? 'tool--error' : ''}`}
+        title={locating === 'error' ? 'Location unavailable: allow location access in your browser' : 'Go to my current location'}
+        onClick={onLocate}
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+          <path
+            d="M12 2v3M12 19v3M2 12h3M19 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span>{locating === 'busy' ? 'Locating…' : 'Locate me'}</span>
+      </button>
       {options.weather && radarTime && (
         <div className="tool__note">Radar {new Date(radarTime * 1000).toISOString().slice(11, 16)}Z</div>
       )}

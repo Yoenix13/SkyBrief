@@ -3,7 +3,8 @@ import { RateLimitError } from '../api/opensky';
 import { dataSource } from '../api/source';
 import type { Aircraft, BBox, Coverage, FeedStatus } from '../types';
 
-export const REFRESH_MS = 15_000;
+/** How often to poll: depends on the source's rate limit (3 s for adsb.fi, 15 s otherwise). */
+export const REFRESH_MS = dataSource.refreshMs;
 const MAX_BACKOFF_MS = 5 * 60_000;
 const VIEW_DEBOUNCE_MS = 400;
 
@@ -26,7 +27,7 @@ const contains = (outer: BBox | null, inner: BBox) =>
     inner.lomax <= outer.lomax);
 
 /**
- * Polls the live-traffic source (OpenSky or adsb.lol) every 15 s for the current map view.
+ * Polls the live-traffic source (OpenSky, adsb.lol or adsb.fi) every REFRESH_MS for the current map view.
  *  - setTimeout chain (not setInterval) so requests never overlap.
  *  - Refetches immediately if the user pans/zooms outside the last fetched area.
  *  - Pauses while the tab is hidden (saves API quota) and catches up on return.

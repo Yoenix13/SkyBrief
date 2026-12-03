@@ -7,6 +7,8 @@ export interface Aircraft {
   /** Registration and ICAO type code (adsb.lol only). */
   registration?: string | null;
   typeCode?: string | null;
+  /** Full type name when the feed has it, e.g. "AIRBUS A-320". */
+  typeName?: string | null;
   lat: number;
   lon: number;
   /** Barometric altitude, metres. */
@@ -63,3 +65,9 @@ export interface Coverage {
 }
 
 export type FeedStatus = 'connecting' | 'live' | 'stale' | 'rate-limited' | 'error';
+
+/** What the side panel shows: an aircraft, an airport, or a briefing for any point on Earth. */
+export type Selection =
+  | { kind: 'aircraft'; id: string }
+  | { kind: 'airport'; airport: import('./data/airports').Airport }
+  | { kind: 'point'; lat: number; lon: number; source: 'map' | 'gps' | 'search'; name?: string };

@@ -68,7 +68,7 @@ function Clocks({ updatedAt, nextAt }: { updatedAt: number | null; nextAt: numbe
   const now = useNow(1000);
   const utc = new Date(now).toISOString().slice(11, 19);
   const next = nextAt ? Math.max(0, Math.round((nextAt - now) / 1000)) : null;
-  const age = updatedAt ? Math.round((now - updatedAt) / 1000) : null;
+  const age = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null;
   return (
     <>
       <div className="readout">
