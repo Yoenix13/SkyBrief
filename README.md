@@ -1,0 +1,50 @@
+# SkyBrief
+
+Live air-traffic picture for pilots: a full-screen dark "glass cockpit" map of aircraft from the
+[OpenSky Network](https://opensky-network.org), refreshed every 15 seconds.
+
+- Plane icons rotated to true track, coloured by altitude band
+- Click an aircraft → side panel with callsign, altitude / flight level, ground speed, heading and vertical speed
+  (plus squawk, with an alert for 7500/7600/7700), and a 3-minute projected track on the map
+- Callsign labels at close zoom, hover tooltip, `Esc` closes the panel, bottom sheet on phones
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+`npm run build && npm run preview` serves the production build (the OpenSky proxy is included in both).
+
+### OpenSky access
+
+Anonymous access works but has a small daily quota, and a 15-second refresh uses it up quickly. For
+sustained use, create an API client in your OpenSky account and copy `.env.example` to `.env`:
+
+```
+OPENSKY_CLIENT_ID=...
+OPENSKY_CLIENT_SECRET=...
+```
+
+The credentials are read only by the dev/preview server's proxy and are never sent to the browser.
+For static hosting, serve `/api/opensky/states/all` from your own backend or reverse proxy, or point
+`VITE_OPENSKY_BASE` at another endpoint.
+
+## Code structure
+
+```
+server/openskyProxy.ts       Vite plugin: /api/opensky → OpenSky (OAuth2 token cache, param allow-list)
+src/
+  main.tsx, App.tsx          Entry + top-level state (selected aircraft, last-known fallback)
+  types.ts                   Aircraft, BBox, FeedStatus
+  api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
+  hooks/useAircraftFeed.ts   15 s polling for the current view (no overlap, backoff, pauses when tab hidden)
+  hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
+  map/AircraftLayer.ts       Custom Leaflet layer: draws every aircraft on one canvas, hit-tests clicks
+  components/MapView.tsx     Creates the Leaflet map once; pushes data into the layer
+  components/AircraftPanel.tsx  Selected-aircraft instruments
+  components/Hud.tsx         Top status bar + altitude legend
+  lib/units.ts               m→ft, m/s→kt/fpm, FL, heading format, altitude colours
+  styles.css                 Glass-cockpit theme
+```
