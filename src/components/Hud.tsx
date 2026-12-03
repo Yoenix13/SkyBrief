@@ -2,6 +2,7 @@ import { memo } from 'react';
 import type { FeedStatus } from '../types';
 import { useNow } from '../hooks/useNow';
 import { ALTITUDE_LEGEND } from '../lib/units';
+import { Logo } from './Logo';
 
 interface Props {
   count: number;
@@ -24,12 +25,7 @@ export const Hud = memo(function Hud({ count, status, updatedAt, nextAt, error }
     <>
       <div className="hud glass">
         <div className="brand">
-          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden>
-            <path
-              fill="currentColor"
-              d="M16 1.5c1.1 0 1.8 1.2 1.8 2.8v7.4l11.2 6.4v2.8l-11.2-3.4v6.9l3.1 2.4v2.3L16 27.6l-4.9 1.5v-2.3l3.1-2.4v-6.9L3 20.9v-2.8l11.2-6.4V4.3c0-1.6.7-2.8 1.8-2.8z"
-            />
-          </svg>
+          <Logo size={28} />
           <span>
             SKY<b>BRIEF</b>
           </span>
