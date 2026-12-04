@@ -3,6 +3,7 @@ import { handleStates, readCredentials } from '../api/opensky/states/all.ts';
 import { handleAdsb } from '../api/adsb.ts';
 import { handleAdsbFi } from '../api/adsbfi.ts';
 import { handleMetar } from '../api/metar.ts';
+import { handleSchedule } from '../api/schedule.ts';
 
 /**
  * Serves `/api/opensky/states/all` from `vite dev` and `vite preview`, using the same handler
@@ -39,12 +40,19 @@ export function openskyProxy(env: Record<string, string | undefined>): Plugin {
     await send(res, await handleMetar(new Request(`http://localhost/api/metar${req.url}`)));
   };
 
+  // Flight schedules (AirLabs); the key stays on the server.
+  const schedule: Connect.NextHandleFunction = async (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    await send(res, await handleSchedule(new Request(`http://localhost/api/schedule${req.url}`), env.AIRLABS_API_KEY));
+  };
+
   return {
     name: 'skybrief:opensky-proxy',
     configureServer(server) {
       server.middlewares.use('/api/opensky', middleware);
       server.middlewares.use('/api/adsbfi', adsbfi);
       server.middlewares.use('/api/metar', metar);
+      server.middlewares.use('/api/schedule', schedule);
       server.middlewares.use('/api/adsb', adsb);
       server.config.logger.info(
         `  ✈  OpenSky proxy: ${readCredentials(env) ? 'authenticated (OAuth2 client)' : 'anonymous'}`,
@@ -54,6 +62,7 @@ export function openskyProxy(env: Record<string, string | undefined>): Plugin {
       server.middlewares.use('/api/opensky', middleware);
       server.middlewares.use('/api/adsbfi', adsbfi);
       server.middlewares.use('/api/metar', metar);
+      server.middlewares.use('/api/schedule', schedule);
       server.middlewares.use('/api/adsb', adsb);
     },
   };

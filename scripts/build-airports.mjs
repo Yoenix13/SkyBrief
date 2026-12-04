@@ -73,6 +73,9 @@ for (const a of airports) {
   const type = TYPES[a.type];
   if (type === undefined) continue;
   const icao = a.icao_code || a.gps_code || '';
+  // Airports in Western Sahara (Laayoune, Dakhla, Smara…) are run by Morocco's airport authority
+  // (ONDA) under Morocco's ICAO prefix GM, so SkyBrief lists them under Morocco.
+  if (a.iso_country === 'EH') a.iso_country = 'MA';
   const row = [
     a.ident,
     icao === a.ident ? '' : icao,
@@ -90,11 +93,14 @@ for (const a of airports) {
   kept.add(a.ident);
   countryInfo[a.iso_country] && countryInfo[a.iso_country].n[type]++;
   const d = {};
-  if (regionName[a.iso_region]) d.region = regionName[a.iso_region];
+  const region = regionName[a.iso_region];
+  if (region && region !== '(unassigned)') d.region = region;
   if (a.wikipedia_link) d.wiki = a.wikipedia_link;
   if (a.home_link) d.web = a.home_link;
   (details[a.iso_country] ??= {})[a.ident] = d;
 }
+
+delete countryInfo.EH; // listed under Morocco above
 
 // Biggest first, so the map draws major airports on top.
 major.sort((a, b) => a[7] - b[7] || b[10] - a[10]);

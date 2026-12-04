@@ -2,6 +2,8 @@ import type { CSSProperties } from 'react';
 import type { Aircraft } from '../types';
 import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
+import type { Leg, Schedule, ScheduleState } from '../api/schedule';
+import { TRAIL_MODES, setTrailColorMode, trailLegend, useTrailColorMode } from '../map/trailColors';
 import { useNow } from '../hooks/useNow';
 import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import { AirlineLogo, Flag } from './badges';
@@ -24,6 +26,7 @@ import {
 interface Props {
   aircraft: Aircraft;
   route: RouteState;
+  schedule: ScheduleState;
   /** False when the aircraft dropped out of the latest feed (out of range / no signal). */
   live: boolean;
   onClose: () => void;
@@ -49,7 +52,7 @@ const CATEGORY: Record<string, string> = {
   C2: 'Surface service vehicle',
 };
 
-export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
+export function AircraftPanel({ aircraft: a, route, schedule, live, onClose }: Props) {
   const fir = useFir(a.lat, a.lon);
   useEscape(onClose);
 
@@ -92,7 +95,10 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
         </div>
       )}
 
-      <RouteCard aircraft={a} route={route} />
+      <RouteCard aircraft={a} route={route} schedule={schedule.status === 'done' ? schedule.schedule : null} />
+      {schedule.status === 'loading' && <div className="route route--muted">Looking up schedule…</div>}
+      {schedule.status === 'done' && schedule.schedule && <ScheduleCard s={schedule.schedule} />}
+      <TrailKey />
 
       <div className="instruments">
         <Instrument label="Altitude" value={formatAltitude(a.baroAltitude, a.onGround)} sub={fl ?? 'baro'} />
@@ -172,7 +178,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
   );
 }
 
-function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteState }) {
+function RouteCard({ aircraft: a, route, schedule }: { aircraft: Aircraft; route: RouteState; schedule: Schedule | null }) {
   if (route.status === 'none') return null;
   if (route.status === 'loading') return <div className="route route--muted">Looking up route…</div>;
   const r = route.route;
@@ -182,7 +188,10 @@ function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteSta
   const toGo = distanceNm(a.lat, a.lon, r.destination.lat, r.destination.lon);
   const progress = total > 0 ? Math.min(1, Math.max(0, 1 - toGo / total)) : 0;
   const gs = a.velocity != null ? toKnots(a.velocity) : 0;
-  const eta = !a.onGround && gs > 50 ? new Date(Date.now() + (toGo / gs) * 3_600_000) : null;
+  const fromSchedule = r.source === 'schedule';
+  // The airline's own estimate when it has one; else from distance to go and ground speed.
+  const airlineEta = fromSchedule ? (schedule?.arr.actual ?? schedule?.arr.estimated ?? null) : null;
+  const eta = airlineEta != null ? new Date(airlineEta * 1000) : !a.onGround && gs > 50 ? new Date(Date.now() + (toGo / gs) * 3_600_000) : null;
 
   return (
     <div className="route">
@@ -198,9 +207,127 @@ function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteSta
       </div>
       <div className="route__meta">
         <span>{nf.format(toGo)} NM to go</span>
-        {eta && <span>Est. arrival ≈ {eta.toISOString().slice(11, 16)}Z</span>}
+        {eta && (
+          <span>
+            {schedule?.arr.actual != null && fromSchedule ? 'Landed' : 'Est. arrival'} {airlineEta != null ? '' : '≈ '}
+            {eta.toISOString().slice(11, 16)}Z
+          </span>
+        )}
       </div>
-      <div className="route__note">Usual route for this callsign · arrival estimated from current ground speed</div>
+      <div className="route__note">
+        {fromSchedule
+          ? "Today's flight from the airline schedule (AirLabs)"
+          : 'Usual route for this callsign · arrival estimated from current ground speed'}
+      </div>
+    </div>
+  );
+}
+
+/** What the trail colour means, with a switch between altitude, speed and climb / descent. */
+function TrailKey() {
+  const mode = useTrailColorMode();
+  const { items, unit } = trailLegend(mode);
+  return (
+    <div className="trailkey" aria-label="Trail colour">
+      <div className="trailkey__head">
+        <span className="trailkey__title">Trail colour</span>
+        <div className="trailkey__modes" role="radiogroup" aria-label="Colour the trail by">
+          {TRAIL_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.id}
+              className={mode === m.id ? 'on' : ''}
+              title={m.hint}
+              onClick={() => setTrailColorMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="trailkey__scale">
+        {items.map((i) => (
+          <span key={i.label}>
+            <i style={{ background: i.color }} />
+            {i.label}
+          </span>
+        ))}
+        {unit && <em>{unit}</em>}
+      </div>
+      <div className="route__note">Recorded since you opened SkyBrief · the line to the airports is the route</div>
+    </div>
+  );
+}
+
+const STATUS: Record<string, string> = {
+  scheduled: 'Scheduled',
+  'en-route': 'En route',
+  active: 'En route',
+  landed: 'Landed',
+  cancelled: 'Cancelled',
+  diverted: 'Diverted',
+  incident: 'Incident',
+};
+
+const zulu = (t: number) => `${new Date(t * 1000).toISOString().slice(11, 16)}Z`;
+
+/** Minutes late (positive) or early (negative) for one end of the flight. */
+function legDelay(l: Leg): number | null {
+  const best = l.actual ?? l.estimated;
+  if (best != null && l.scheduled != null) return Math.round((best - l.scheduled) / 60);
+  return l.delay;
+}
+
+/** Departure and arrival times (scheduled, estimated, actual), delays, terminal and gate. */
+function ScheduleCard({ s }: { s: Schedule }) {
+  const late = Math.max(legDelay(s.dep) ?? 0, legDelay(s.arr) ?? 0);
+  const status = s.status ? (STATUS[s.status] ?? s.status) : null;
+  const tone = s.status === 'cancelled' || s.status === 'diverted' ? 'bad' : late >= 15 ? 'late' : 'ok';
+  return (
+    <div className="sched" aria-label="Flight schedule">
+      <div className="sched__head">
+        <span className="sched__title">Schedule{s.flightIata ? ` · ${s.flightIata}` : ''}</span>
+        {status && <span className={`sched__status sched__status--${tone}`}>{late >= 15 && tone !== 'bad' ? `Delayed ${late} min` : status}</span>}
+      </div>
+      <div className="sched__legs">
+        <LegTimes label="Departure" leg={s.dep} kind="dep" />
+        <LegTimes label="Arrival" leg={s.arr} kind="arr" />
+      </div>
+      <div className="route__note">Airline schedule via AirLabs · times in UTC (Z)</div>
+    </div>
+  );
+}
+
+function LegTimes({ label, leg: l, kind }: { label: string; leg: Leg; kind: 'dep' | 'arr' }) {
+  const shown = l.actual ?? l.estimated ?? l.scheduled;
+  const tag = l.actual != null ? (kind === 'dep' ? 'departed' : 'landed') : l.estimated != null ? 'estimated' : 'scheduled';
+  const d = legDelay(l);
+  const where = [l.terminal && `T${l.terminal}`, l.gate && `Gate ${l.gate}`, l.baggage && `Belt ${l.baggage}`].filter(Boolean);
+  return (
+    <div className={`sched__leg sched__leg--${kind}`}>
+      <div className="sched__label">
+        {label}
+        {(l.iata ?? l.icao) && <b> {l.iata ?? l.icao}</b>}
+      </div>
+      <div className="sched__time">{shown != null ? zulu(shown) : '—'}</div>
+      <div className="sched__tag">
+        {tag}
+        {d != null && shown !== l.scheduled && (
+          <span className={`sched__delay ${d >= 15 ? 'sched__delay--late' : d > 0 ? 'sched__delay--slight' : 'sched__delay--ok'}`}>
+            {d > 0 ? `+${d} min` : d < 0 ? `${-d} min early` : 'on time'}
+          </span>
+        )}
+      </div>
+      {l.scheduled != null && shown !== l.scheduled && (
+        <div className="sched__sub">
+          sched. {zulu(l.scheduled)}
+          {l.scheduledLocal && ` · ${l.scheduledLocal} local`}
+        </div>
+      )}
+      {l.scheduled != null && shown === l.scheduled && l.scheduledLocal && <div className="sched__sub">{l.scheduledLocal} local</div>}
+      {where.length > 0 && <div className="sched__where">{where.join(' · ')}</div>}
     </div>
   );
 }

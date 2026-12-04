@@ -3,6 +3,7 @@ import type { Aircraft } from '../types';
 import { altitudeColor } from '../lib/units';
 import { SHAPE_SCALE, shapeFor, sprite } from './shapes';
 import { getTrail } from './trails';
+import { getTrailColorMode, onTrailColorMode, segmentColor } from './trailColors';
 
 /**
  * Renders every aircraft onto ONE <canvas> overlay.
@@ -113,10 +114,14 @@ export class AircraftLayer extends L.Layer {
     this.ctx = this.canvas.getContext('2d')!;
     map.getContainer().appendChild(this.canvas);
     this.resize();
+    this.offMode = onTrailColorMode(() => this.requestDraw());
     return this; // Leaflet binds getEvents() itself on add/remove
   }
 
+  private offMode: () => void = () => {};
+
   onRemove() {
+    this.offMode();
     window.clearInterval(this.motionTimer);
     cancelAnimationFrame(this.frame);
     this.frame = 0;
@@ -341,7 +346,8 @@ export class AircraftLayer extends L.Layer {
       ctx.globalAlpha = 1;
       return;
     }
-    // Selected: dark casing, then each segment coloured by the altitude flown there.
+    // Selected: dark casing, then each segment coloured by what the chosen mode shows there
+    // (altitude, speed, or climb / descent).
     ctx.beginPath();
     ctx.moveTo(sx(0), sy(0));
     for (let k = 4; k < pts.length; k += 4) ctx.lineTo(sx(k), sy(k));
@@ -349,14 +355,14 @@ export class AircraftLayer extends L.Layer {
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(3,6,12,0.6)';
     ctx.stroke();
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 3;
+    const mode = getTrailColorMode();
     for (let k = 0; k < pts.length; k += 4) {
       const last = k + 4 >= pts.length;
-      const alt = pts[k + 2];
       ctx.beginPath();
       ctx.moveTo(sx(k), sy(k));
       ctx.lineTo(last ? x : sx(k + 4), last ? y : sy(k + 4));
-      ctx.strokeStyle = altitudeColor(alt === alt ? alt : null, alt === 0);
+      ctx.strokeStyle = segmentColor(mode, pts, k);
       ctx.stroke();
     }
   }

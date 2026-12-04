@@ -16,6 +16,7 @@ import { Icon } from './components/icons';
 const Map3D = lazy(() => import('./map3d/Map3D'));
 import { useAircraftFeed } from './hooks/useAircraftFeed';
 import { useRoute } from './api/routes';
+import { routeWithSchedule, useSchedule } from './api/schedule';
 import type { Airport } from './data/airports';
 import type { Aircraft, Selection } from './types';
 
@@ -43,7 +44,9 @@ export default function App() {
   const selected = selectedId && lastKnown.current?.icao24 === selectedId ? lastKnown.current : null;
 
   const close = useCallback(() => setSelection(null), []);
-  const route = useRoute(selected?.callsign ?? null);
+  const usualRoute = useRoute(selected?.callsign ?? null);
+  const schedule = useSchedule(selected?.callsign ?? null);
+  const route = useMemo(() => routeWithSchedule(usualRoute, schedule), [usualRoute, schedule]);
   const { options, toggle, set } = useMapOptions();
 
   const flyTo = useCallback((lat: number, lon: number, zoom: number) => {
@@ -143,7 +146,7 @@ export default function App() {
         <WeatherLegend mode={options.wx} level={options.wxLevel} onLevel={(l) => set('wxLevel', l)} onClose={() => set('wx', 'off')} />
       )}
       {selected && (
-        <AircraftPanel key={selected.icao24} aircraft={selected} route={route} live={!!live} onClose={close} />
+        <AircraftPanel key={selected.icao24} aircraft={selected} route={route} schedule={schedule} live={!!live} onClose={close} />
       )}
       {selection?.kind === 'airport' && (
         <AirportPanel

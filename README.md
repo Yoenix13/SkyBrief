@@ -82,6 +82,8 @@
 - Click an aircraft for callsign, route, altitude / flight level, ground speed, heading, vertical
   speed, squawk (with an alert for 7500 / 7600 / 7700), airline logo, registration-country flag
   and aircraft type, plus a 3-minute projected track
+- **Schedule** from [AirLabs](https://airlabs.co): scheduled, estimated and actual departure and
+  arrival times, delays, terminals, gates and baggage belt
 - **Trails**: where each aircraft has flown since the page opened, coloured by altitude
 - **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
   military, emergencies
@@ -155,6 +157,14 @@ OPENSKY_CLIENT_SECRET=...
 (`clientId` / `clientSecret` are accepted too.) The credentials are read only by the server-side
 proxy and are never sent to the browser.
 
+### Flight schedules (AirLabs)
+
+Set **`AIRLABS_API_KEY`** (a free key from [airlabs.co](https://airlabs.co)) in `.env` or in Vercel's
+environment variables. `api/schedule.ts` deploys as a Vercel Function serving `/api/schedule` and keeps
+the key on the server. The free plan allows 1,000 requests a month, so the app asks only when a flight
+panel is opened, only for airline callsigns, and answers are cached for 20 minutes (in the function and
+on Vercel's CDN, shared by every viewer). Without a key the schedule card simply doesn't appear.
+
 ### Deploying to Vercel
 
 Import the repo in Vercel (it detects Vite). `api/opensky/states/all.ts` deploys automatically as a
@@ -187,6 +197,7 @@ On other static hosts, serve `/api/opensky/states/all` from your own backend, or
 api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list); a Vercel Function
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
+api/schedule.ts              AirLabs flight schedule proxy (key server-side, 20 min cache); a Vercel Function
 api/metar.ts                 aviationweather.gov proxy (no CORS there): METAR / TAF by station, every
                              station worldwide (?all=1), SIGMETs (?sigmets=1); a Vercel Function
 worker/                      The same proxies as a Cloudflare Worker, with CORS (backup)
@@ -202,6 +213,7 @@ src/
   api/source.ts              Picks the data source (VITE_DATA_SOURCE)
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   api/adsblol.ts             fetch + parse adsb.fi / adsb.lol (point + radius), converted to the same units
+  api/schedule.ts            Flight schedule client (AirLabs, via /api/schedule)
   api/metar.ts               METAR + TAF client, flight category, ceiling
   api/place.ts               Open-Meteo weather + winds aloft, place search; BigDataCloud reverse geocoding
   data/airports.ts           Airport loading (tiered), search, nearest airports, distance / bearing
@@ -222,6 +234,7 @@ src/
   map/WeatherLayer.ts        Weather maps: interpolated colour fields, isobars, wind particles, stations, SIGMETs
   map/FirLayer.ts            FIR outlines and labels
   map/trails.ts              Position history per aircraft
+  map/trailColors.ts         What the trail colour means (altitude, speed, climb / descent) and its legend
   map/shapes.ts              Aircraft silhouettes by type
   map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand): sky, motion, follow camera
   map3d/models.ts            3D aircraft models by type, built in code
@@ -238,7 +251,7 @@ src/
 
 ## Data sources and credits
 
-Traffic: adsb.fi (personal, non-commercial use). Airports: [OurAirports](https://ourairports.com/data/)
+Traffic: adsb.fi (personal, non-commercial use). Flight schedules: [AirLabs](https://airlabs.co). Airports: [OurAirports](https://ourairports.com/data/)
 (public domain). METAR / TAF: [aviationweather.gov](https://aviationweather.gov). Model weather and
 place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use). Reverse geocoding:
 [BigDataCloud](https://www.bigdatacloud.com). Radar: RainViewer. SIGMETs and station reports:
