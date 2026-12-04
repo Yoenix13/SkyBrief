@@ -25,6 +25,8 @@ interface Props {
   airport: Airport;
   aircraft: Aircraft[];
   onSelectAircraft: (icao24: string) => void;
+  /** Zoom the map in on the airport's ground layout (taxiways, stands). */
+  onShowLayout?: () => void;
   onClose: () => void;
 }
 
@@ -34,7 +36,7 @@ const gustSub = (g: number | null, src: string) => (g != null ? `gusts ${nf.form
 /** Frequencies in a pilot-friendly order. */
 const FREQ_ORDER = ['ATIS', 'AWOS', 'ASOS', 'CLD', 'DEL', 'GND', 'TWR', 'CTAF', 'UNIC', 'UNICOM', 'APP', 'DEP', 'CNTR', 'CTR', 'FSS', 'AFIS', 'RDO', 'A/D', 'A/G'];
 
-export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose }: Props) {
+export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onShowLayout, onClose }: Props) {
   useEscape(onClose);
   const fir = useFir(ap.lat, ap.lon);
   const key = ap.ident;
@@ -78,6 +80,14 @@ export function AirportPanel({ airport: ap, aircraft, onSelectAircraft, onClose 
           <div className="panel__sub">
             <Flag cc={ap.country} title={country?.name} /> {[ap.city, d?.region, country?.name].filter(Boolean).join(', ')}
           </div>
+          {onShowLayout && (
+            <button className="layout-btn" onClick={onShowLayout} title="Zoom in to the taxiways, aprons, gates and holding points (OpenStreetMap)">
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+                <path d="M4 20L20 4M4 12h7M13 12h7M12 4v7M12 13v7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              Airport diagram
+            </button>
+          )}
         </div>
         <CloseButton onClose={onClose} />
       </header>

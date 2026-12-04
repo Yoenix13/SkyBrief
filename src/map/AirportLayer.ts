@@ -42,6 +42,8 @@ export class AirportLayer extends L.Layer {
   private frame = 0;
   private animatingZoom = false;
   private hoverIdx = -1;
+  /** True when a detailed airport layout is drawn instead (see AirportLayoutLayer). */
+  hideRunways: () => boolean = () => false;
   // Runways: normalised Mercator end points, width, kind, designators.
   private rw: Float64Array = new Float64Array(0);
   private rwInfo: number[] = [];
@@ -86,6 +88,10 @@ export class AirportLayer extends L.Layer {
       this.rwInfo[i * 2 + 1] = g.r[o + 5];
     }
     this.rwIds = g.id;
+    this.requestDraw();
+  }
+
+  redraw() {
     this.requestDraw();
   }
 
@@ -192,7 +198,7 @@ export class AirportLayer extends L.Layer {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (zoom >= RUNWAYS_FROM && this.rwIds.length) this.drawRunways(tl, worldPx, size, zoom);
+    if (zoom >= RUNWAYS_FROM && this.rwIds.length && !this.hideRunways()) this.drawRunways(tl, worldPx, size, zoom);
 
     // Dots, smallest airports first.
     let n = 0;

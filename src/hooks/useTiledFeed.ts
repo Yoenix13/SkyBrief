@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RateLimitError } from '../api/opensky';
 import { dataSource } from '../api/source';
+import { loadMajorAirports, loaded } from '../data/airports';
 import type { Aircraft, BBox, Coverage, CoverageInfo, FeedStatus } from '../types';
 
 /**
@@ -13,11 +14,16 @@ import type { Aircraft, BBox, Coverage, CoverageInfo, FeedStatus } from '../type
  * the centre first), then the stalest, with on-screen cells counting double. Zoomed in, the
  * one or two cells in view refresh every few seconds; zoomed out, outer cells refresh in turn.
  * Because the grid is fixed, panning back reuses what was already fetched.
+ *
+ * When the view holds more cells than can be kept fresh (a continent or the world), the busiest
+ * cells are chosen rather than the ones nearest the centre: each cell is scored by the airline
+ * airports inside it, so zoomed out over Asia the map shows Beijing, Shanghai and Tokyo instead
+ * of empty desert or ocean that happens to be in the middle of the screen.
  */
 
 const RADIUS_NM = 250;
 const ROW_DEG = 5.4; // ≈ 324 NM between rows; every point stays within 250 NM of a cell centre
-const MAX_CELLS = 40; // beyond this the view is too large to cover in reasonable time
+const MAX_CELLS = 80; // beyond this the view is too large to cover in reasonable time (≈80 s a round)
 const MIN_AGE_MS = 3_000; // don't refresh a cell more often than this
 const KEEP_MS = 5 * 60_000; // forget cells not refreshed for this long
 const MAX_BACKOFF_MS = 5 * 60_000;
@@ -28,7 +34,33 @@ interface Cell extends Coverage {
   onScreen: boolean;
 }
 
-/** Grid cells overlapping a box, nearest the box centre first. */
+function columns(i: number) {
+  const poleward = Math.min(89, Math.abs(i * ROW_DEG) + ROW_DEG / 2);
+  const n = Math.ceil(360 / (ROW_DEG / Math.cos((poleward * Math.PI) / 180)));
+  return { n, step: 360 / n };
+}
+
+/** How busy each cell is likely to be: large airports count 6, other airline airports 1. */
+let busyness: Map<string, number> | null = null;
+function busyScore(key: string): number {
+  if (!busyness && loaded.major.length) {
+    busyness = new Map();
+    for (const a of loaded.major) {
+      if (a.type > 1 || (!a.scheduled && a.type !== 0)) continue;
+      const i = Math.round(a.lat / ROW_DEG);
+      const { n, step } = columns(i);
+      const j = Math.min(n - 1, Math.floor((a.lon + 180) / step));
+      const k = `${i}:${j}`;
+      busyness.set(k, (busyness.get(k) ?? 0) + (a.type === 0 ? 6 : 1));
+    }
+  }
+  return busyness?.get(key) ?? 0;
+}
+
+/**
+ * Grid cells overlapping a box, nearest the box centre first. If there are more than MAX_CELLS,
+ * keeps the busiest ones (see busyScore()), busiest first.
+ */
 function cellsFor(view: BBox): { cells: Cell[]; complete: boolean } {
   const latPad = (view.lamax - view.lamin) * 0.1;
   const lonPad = (view.lomax - view.lomin) * 0.1;
@@ -46,9 +78,7 @@ function cellsFor(view: BBox): { cells: Cell[]; complete: boolean } {
   for (let i = i0; i <= i1; i++) {
     const lat = i * ROW_DEG;
     if (Math.abs(lat) > 90) continue;
-    const poleward = Math.min(89, Math.abs(lat) + ROW_DEG / 2);
-    const n = Math.ceil(360 / (ROW_DEG / Math.cos((poleward * Math.PI) / 180)));
-    const step = 360 / n;
+    const { n, step } = columns(i);
     const j0 = Math.floor((box.lomin + 180) / step);
     const j1 = Math.floor((box.lomax + 180) / step);
     for (let jj = j0; jj <= j1 && jj - j0 < n; jj++) {
@@ -65,7 +95,14 @@ function cellsFor(view: BBox): { cells: Cell[]; complete: boolean } {
     }
   }
   cells.sort((a, b) => a.d - b.d);
-  return { cells: cells.slice(0, MAX_CELLS), complete: cells.length <= MAX_CELLS };
+  if (cells.length <= MAX_CELLS) return { cells, complete: true };
+  // Too many to keep fresh: busiest first, leaning toward the centre of the view.
+  const ranked = cells
+    .map((c) => ({ c, w: (busyScore(c.key) * (c.onScreen ? 1 : 0.5)) / (1 + c.d / 50) }))
+    .sort((a, b) => b.w - a.w || a.c.d - b.c.d)
+    .slice(0, MAX_CELLS)
+    .map((x) => x.c);
+  return { cells: ranked, complete: false };
 }
 
 export interface TiledFeedState {
@@ -139,7 +176,7 @@ export function useTiledFeed() {
       if (score > bestScore) {
         best = c;
         bestScore = score;
-        if (score === Infinity) break; // cells are sorted nearest-first
+        if (score === Infinity) break; // cells are sorted in the order to fetch them first
       }
     }
     if (!best) {
@@ -183,8 +220,10 @@ export function useTiledFeed() {
   const tickRef = useRef(tick);
   tickRef.current = tick;
 
+  const lastView = useRef<BBox | null>(null);
   const setView = useCallback(
     (view: BBox) => {
+      lastView.current = view;
       active.current = cellsFor(view);
       publish();
       // New, never-fetched cells: start right away unless a request is already running.
@@ -199,6 +238,12 @@ export function useTiledFeed() {
     ctrl.current = c;
     busy.current = false;
     if (active.current.cells.length) void tickRef.current();
+    // Busy areas are known once the airports have loaded: rank a large view again then.
+    loadMajorAirports()
+      .then(() => {
+        if (!c.signal.aborted && lastView.current && !active.current.complete) active.current = cellsFor(lastView.current);
+      })
+      .catch(() => {});
     const onVisibility = () => !document.hidden && void tickRef.current();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {

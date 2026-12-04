@@ -36,6 +36,7 @@
 | 🎥 **Follow & cockpit cameras** | Chase any flight from behind or ride in the cockpit; drag to look around |
 | 🌦️ **Aviation weather** | Radar, METAR flight categories, SIGMETs, wind and temperature at flight levels, clouds, isobars, icing, thunderstorms, each with a legend that explains it |
 | 🛬 **49,000 airports** | METAR / TAF, best runway for the wind, frequencies, charts, traffic nearby |
+| 🚕 **Airport diagrams + GPS taxi** | Zoom in on any airport for taxiways, signs, holding points, aprons and stands; follow your own GPS position on them |
 | 🗺️ **Airspace** | FIR / UIR boundaries, and the FIR of every flight, airport and place |
 | 📍 **Brief anywhere** | Click any point on Earth for a weather and winds-aloft briefing |
 | 🔎 **Find & filter** | Search airports, places and flights; filter by altitude, type, military, emergencies |
@@ -77,14 +78,18 @@
 <summary><b>Traffic</b></summary>
 
 - Live aircraft from [adsb.fi](https://adsb.fi) (every 3 s), the [OpenSky Network](https://opensky-network.org)
-  or [adsb.lol](https://adsb.lol) (every 15 s), across the whole visible map
+  or [adsb.lol](https://adsb.lol) (every 15 s), across the whole visible map; zoomed out to a
+  continent, the busiest areas (by airline airports) load first
 - Icons rotated to true track and coloured by altitude band, moving smoothly between updates
 - Click an aircraft for callsign, route, altitude / flight level, ground speed, heading, vertical
   speed, squawk (with an alert for 7500 / 7600 / 7700), airline logo, registration-country flag
   and aircraft type, plus a 3-minute projected track
 - **Schedule** from [AirLabs](https://airlabs.co): scheduled, estimated and actual departure and
   arrival times, delays, terminals, gates and baggage belt
-- **Trails**: where each aircraft has flown since the page opened, coloured by altitude
+- **Flight path**: the selected flight's exact path since takeoff, every turn and holding pattern
+  included (traces from adsb.lol / airplanes.live, or OpenSky), coloured by the altitude flown;
+  the thin grey line to the airports is the route
+- **Trails**: where every aircraft has flown since the page opened, coloured by altitude
 - **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
   military, emergencies
 </details>
@@ -108,6 +113,14 @@
   best runway for the current wind with head / crosswind, runways, frequencies, traffic nearby,
   winds aloft, local time, sunrise / sunset, and links to charts
 - **Runways** drawn to scale from zoom 10, coloured by surface, with designators up close
+- **Airport diagram** from zoom 13 (or *Airport diagram* in the airport panel), from OpenStreetMap:
+  taxiways at their real width with yellow centrelines and black-and-yellow location signs,
+  runways with red designator signs, holding points, aprons, terminals and hangars, gates and
+  stands, windsocks; zoom up to 19
+- **Taxi mode**: follows your device's GPS on the diagram with an own-ship arrow, ground speed,
+  track and GPS accuracy; says which taxiway, runway or stand you are on, warns of a holding point
+  or runway ahead, and flashes red when on a runway. *A situational-awareness aid only, not for
+  navigation: OpenStreetMap data is volunteer-made and may be incomplete or out of date.*
 - **Click anywhere** (a city, a country, the open ocean) for a briefing: place name, model weather
   (wind, gusts, visibility, cloud layers, freezing level, convection, icing risk), winds aloft from
   5,000 ft to FL340, the nearest airports and their weather, traffic overhead, daylight
@@ -198,6 +211,8 @@ api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
 api/schedule.ts              AirLabs flight schedule proxy (key server-side, 20 min cache); a Vercel Function
+api/track.ts                 Flight path since takeoff (adsb.lol / airplanes.live traces, OpenSky tracks); a Vercel Function
+api/layout.ts                Airport ground layout from OpenStreetMap (Overpass), compacted, cached a week; a Vercel Function
 api/metar.ts                 aviationweather.gov proxy (no CORS there): METAR / TAF by station, every
                              station worldwide (?all=1), SIGMETs (?sigmets=1); a Vercel Function
 worker/                      The same proxies as a Cloudflare Worker, with CORS (backup)
@@ -214,10 +229,12 @@ src/
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   api/adsblol.ts             fetch + parse adsb.fi / adsb.lol (point + radius), converted to the same units
   api/schedule.ts            Flight schedule client (AirLabs, via /api/schedule)
+  api/track.ts               Loads the selected flight's path since takeoff into its trail
   api/metar.ts               METAR + TAF client, flight category, ceiling
   api/place.ts               Open-Meteo weather + winds aloft, place search; BigDataCloud reverse geocoding
   data/airports.ts           Airport loading (tiered), search, nearest airports, distance / bearing
   data/firs.ts               FIR loading and point-in-FIR lookup
+  data/airportLayout.ts      Airport layout client (via /api/layout)
   data/reference.ts          Airline from callsign, radio callsign, country from ICAO address
   lib/filters.ts             Traffic filter
   weather/modes.ts           Every weather map: explanation, variables, colour scale, legend ticks
@@ -225,16 +242,20 @@ src/
   weather/store.ts           Weather status and cursor readout for the legend
   hooks/useAsync.ts          Load-on-key-change with abort, for the briefing panels
   hooks/useAircraftFeed.ts   Polling for the current view (3 s adsb.fi, 15 s otherwise) (no overlap, backoff, pauses when tab hidden)
+  hooks/useTiledFeed.ts      Traffic for large views in 250 NM cells, busiest first when there are too many
+  hooks/useGpsTrack.ts       Continuous device GPS for taxi mode (speed and track, also from movement)
   hooks/useNow.ts            1 s ticker for small leaf components (clocks, "last contact")
   map/basemap.ts             Dark basemap (Esri, no key) with OpenStreetMap fallback; VITE_TILE_URL to override
   map/AircraftLayer.ts       Custom Leaflet layer: draws every aircraft on one canvas, hit-tests clicks
   map/AirportLayer.ts        ~49,000 airports on one canvas (pre-projected), zoom tiers, label collision
+  map/AirportLayoutLayer.ts  Airport diagram (taxiways, signs, holding points, stands) and "where am I on it"
+  map/OwnshipLayer.ts        GPS own-ship arrow and accuracy circle
   map/terminator.ts          Day / night shading from the sun's position
   map/weather.ts             RainViewer precipitation radar
   map/WeatherLayer.ts        Weather maps: interpolated colour fields, isobars, wind particles, stations, SIGMETs
   map/FirLayer.ts            FIR outlines and labels
   map/trails.ts              Position history per aircraft
-  map/trailColors.ts         What the trail colour means (altitude, speed, climb / descent) and its legend
+  map/trailColors.ts         Trail colours (by altitude)
   map/shapes.ts              Aircraft silhouettes by type
   map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand): sky, motion, follow camera
   map3d/models.ts            3D aircraft models by type, built in code
@@ -244,6 +265,7 @@ src/
   components/AircraftPanel.tsx  Selected-aircraft instruments
   components/AirportPanel.tsx   Airport briefing; PointPanel.tsx: briefing for any point
   components/briefing.tsx    METAR block, runway wind, winds aloft, traffic list, sun and time
+  components/TaxiCard.tsx    Taxi mode card: GS, track, taxiway / runway / stand, warnings
   components/Hud.tsx         Top status bar + altitude legend
   lib/units.ts               m→ft, m/s→kt/fpm, FL, heading format, altitude colours
   styles.css                 Glass-cockpit theme
@@ -252,7 +274,7 @@ src/
 ## Data sources and credits
 
 Traffic: adsb.fi (personal, non-commercial use). Flight schedules: [AirLabs](https://airlabs.co). Airports: [OurAirports](https://ourairports.com/data/)
-(public domain). METAR / TAF: [aviationweather.gov](https://aviationweather.gov). Model weather and
+(public domain). Airport layouts: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL), via the Overpass API. METAR / TAF: [aviationweather.gov](https://aviationweather.gov). Model weather and
 place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use). Reverse geocoding:
 [BigDataCloud](https://www.bigdatacloud.com). Radar: RainViewer. SIGMETs and station reports:
 aviationweather.gov. FIR boundaries: [VATSpy Data Project](https://github.com/vatsimnetwork/vatspy-data-project)

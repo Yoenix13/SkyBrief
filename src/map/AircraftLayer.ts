@@ -330,7 +330,18 @@ export class AircraftLayer extends L.Layer {
     const ctx = this.ctx;
     const shift = Math.round((x - x0) / worldPx) * worldPx; // which world copy, ignoring live motion
     const pts = t.pts;
-    const sx = (k: number) => pts[k] * worldPx - tl.x + shift;
+    // Unwrap longitudes back from the newest point, so a flight across the date line stays
+    // one continuous line next to the aircraft.
+    const n = pts.length / 4;
+    const ux = new Float64Array(n);
+    ux[n - 1] = pts[(n - 1) * 4];
+    for (let i = n - 2; i >= 0; i--) {
+      let v = pts[i * 4];
+      while (v - ux[i + 1] > 0.5) v -= 1;
+      while (v - ux[i + 1] < -0.5) v += 1;
+      ux[i] = v;
+    }
+    const sx = (k: number) => ux[k / 4] * worldPx - tl.x + shift;
     const sy = (k: number) => pts[k + 1] * worldPx - tl.y;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -346,8 +357,8 @@ export class AircraftLayer extends L.Layer {
       ctx.globalAlpha = 1;
       return;
     }
-    // Selected: dark casing, then each segment coloured by what the chosen mode shows there
-    // (altitude, speed, or climb / descent).
+    // Selected: the whole flight since takeoff, dark casing, then coloured by altitude flown
+    // (consecutive segments of one colour drawn as one path).
     ctx.beginPath();
     ctx.moveTo(sx(0), sy(0));
     for (let k = 4; k < pts.length; k += 4) ctx.lineTo(sx(k), sy(k));
@@ -357,14 +368,20 @@ export class AircraftLayer extends L.Layer {
     ctx.stroke();
     ctx.lineWidth = 3;
     const mode = getTrailColorMode();
+    let color = '';
     for (let k = 0; k < pts.length; k += 4) {
+      const c = segmentColor(mode, pts, k);
+      if (c !== color) {
+        if (color) ctx.stroke();
+        color = c;
+        ctx.strokeStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(sx(k), sy(k));
+      }
       const last = k + 4 >= pts.length;
-      ctx.beginPath();
-      ctx.moveTo(sx(k), sy(k));
       ctx.lineTo(last ? x : sx(k + 4), last ? y : sy(k + 4));
-      ctx.strokeStyle = segmentColor(mode, pts, k);
-      ctx.stroke();
     }
+    if (color) ctx.stroke();
   }
 
   private indexOnScreen(aircraftIdx: number): number {

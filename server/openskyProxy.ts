@@ -4,6 +4,8 @@ import { handleAdsb } from '../api/adsb.ts';
 import { handleAdsbFi } from '../api/adsbfi.ts';
 import { handleMetar } from '../api/metar.ts';
 import { handleSchedule } from '../api/schedule.ts';
+import { handleLayout } from '../api/layout.ts';
+import { handleTrack } from '../api/track.ts';
 
 /**
  * Serves `/api/opensky/states/all` from `vite dev` and `vite preview`, using the same handler
@@ -46,6 +48,18 @@ export function openskyProxy(env: Record<string, string | undefined>): Plugin {
     await send(res, await handleSchedule(new Request(`http://localhost/api/schedule${req.url}`), env.AIRLABS_API_KEY));
   };
 
+  // Airport ground layouts (OpenStreetMap via Overpass).
+  const layout: Connect.NextHandleFunction = async (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    await send(res, await handleLayout(new Request(`http://localhost/api/layout${req.url}`)));
+  };
+
+  // Flight path since takeoff (adsb.lol / airplanes.live traces, OpenSky tracks).
+  const track: Connect.NextHandleFunction = async (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    await send(res, await handleTrack(new Request(`http://localhost/api/track${req.url}`)));
+  };
+
   return {
     name: 'skybrief:opensky-proxy',
     configureServer(server) {
@@ -53,6 +67,8 @@ export function openskyProxy(env: Record<string, string | undefined>): Plugin {
       server.middlewares.use('/api/adsbfi', adsbfi);
       server.middlewares.use('/api/metar', metar);
       server.middlewares.use('/api/schedule', schedule);
+      server.middlewares.use('/api/layout', layout);
+      server.middlewares.use('/api/track', track);
       server.middlewares.use('/api/adsb', adsb);
       server.config.logger.info(
         `  ✈  OpenSky proxy: ${readCredentials(env) ? 'authenticated (OAuth2 client)' : 'anonymous'}`,
@@ -63,6 +79,8 @@ export function openskyProxy(env: Record<string, string | undefined>): Plugin {
       server.middlewares.use('/api/adsbfi', adsbfi);
       server.middlewares.use('/api/metar', metar);
       server.middlewares.use('/api/schedule', schedule);
+      server.middlewares.use('/api/layout', layout);
+      server.middlewares.use('/api/track', track);
       server.middlewares.use('/api/adsb', adsb);
     },
   };

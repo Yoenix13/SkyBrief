@@ -52,7 +52,7 @@ function altLayers(kind: Exclude<BasemapKind, 'dark'>): L.TileLayer[] {
     kind === 'satellite'
       ? L.tileLayer(`${ESRI_ROOT}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
           maxZoom: 19,
-          maxNativeZoom: 17,
+          maxNativeZoom: 18, // sharp enough to see taxiway markings at most airports
           attribution: `${ESRI_CREDIT}, Maxar, Earthstar Geographics · ${DATA}`,
           className: 'basemap-satellite',
         })
