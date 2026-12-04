@@ -33,8 +33,11 @@ or [adsb.lol](https://adsb.lol) (every 15 seconds).
 - **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
   military, emergencies (7500 / 7600 / 7700)
 - **Trails**: where each aircraft has flown since the page opened, coloured by altitude
-- **3D view**: every aircraft as a small 3D plane at its real altitude over terrain, with the
-  selected flight's trail in the air
+- **3D view**: satellite imagery on real terrain under a sky lit by the real sun, 3D buildings,
+  runways and airport names; every aircraft as a 3D model of its type (airliner, wide-body,
+  business jet, light aircraft, helicopter, glider) at its real altitude, banking and climbing,
+  gliding smoothly between updates. **Follow** a flight from behind or ride in the **cockpit**;
+  on-screen buttons zoom, tilt and turn the camera
 - **Search** airports (ICAO, IATA, name), cities and places, and flights in view; press `/`
 - **Locate me**, a **day / night** overlay, live motion between updates
 - Zoom level readout with +/−, a scale bar in NM and km, and the coordinates under the cursor
@@ -129,7 +132,8 @@ src/
   map/FirLayer.ts            FIR outlines and labels
   map/trails.ts              Position history per aircraft
   map/shapes.ts              Aircraft silhouettes by type
-  map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand)
+  map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand): sky, motion, follow camera
+  map3d/models.ts            3D aircraft models by type, built in code
   components/MapView.tsx     Creates the Leaflet map once; decides what a click means (aircraft, airport, point)
   components/MapInfo.tsx     Zoom level, NM scale bar, cursor coordinates
   components/SearchBox.tsx   Airports, places and flights in one box
@@ -150,6 +154,7 @@ place search: [Open-Meteo](https://open-meteo.com) (free for non-commercial use)
 aviationweather.gov. FIR boundaries: [VATSpy Data Project](https://github.com/vatsimnetwork/vatspy-data-project)
 (CC BY-SA 4.0, so `public/data/firs.json` is CC BY-SA 4.0 too). Airlines: OpenFlights. Airline logos:
 Kiwi.com. Flags: [flag-icons](https://github.com/lipis/flag-icons). Map: Esri / OpenStreetMap; 3D
-terrain: Mapzen terrain tiles on AWS Open Data; 3D rendering: MapLibre GL and deck.gl.
+imagery: Esri World Imagery; 3D terrain: Mapzen terrain tiles on AWS Open Data; 3D buildings:
+[OpenFreeMap](https://openfreemap.org) / OpenStreetMap; 3D rendering: MapLibre GL and deck.gl.
 
 **Not for navigation.** SkyBrief is an awareness tool, not an approved source of flight information.
