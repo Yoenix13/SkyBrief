@@ -9,6 +9,7 @@ import { SimpleMeshLayer } from '@deck.gl/mesh-layers';
 import { models, SHAPES } from './models';
 import { shapeFor, type Shape } from '../map/shapes';
 import { getTrail, trailsVersion } from '../map/trails';
+import { getTrailColorMode, segmentColor } from '../map/trailColors';
 import { subsolarPoint } from '../map/terminator';
 import { loadMajorAirports, loadRunwayGeometry, type Airport } from '../data/airports';
 import { dataSource } from '../api/source';
@@ -121,6 +122,7 @@ function sunAt(lat: number, lon: number, ms: number) {
 }
 
 type RGBA = [number, number, number];
+type RGBA4 = [number, number, number, number];
 const hex = (h: string): RGBA => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const rgb = (c: RGBA) => `rgb(${c.map(Math.round).join(',')})`;
 
@@ -477,7 +479,7 @@ export default function Map3D({ aircraft, selectedId, focus, onPick, onViewChang
     // ---- the frame loop
     let raf = 0;
     let lastFrame = performance.now();
-    const trail = { id: '', version: -1, path: [] as [number, number, number][] };
+    const trail = { id: '', version: -1, mode: '', path: [] as [number, number, number][], colors: [] as RGBA4[] };
 
     const frame = () => {
       raf = requestAnimationFrame(frame);
@@ -605,23 +607,31 @@ export default function Map3D({ aircraft, selectedId, focus, onPick, onViewChang
       if (sel) {
         const tr = getTrail(sel.a.icao24);
         const ver = trailsVersion();
-        if (trail.id !== sel.a.icao24 || trail.version !== ver) {
+        const mode = getTrailColorMode();
+        if (trail.id !== sel.a.icao24 || trail.version !== ver || trail.mode !== mode) {
           trail.id = sel.a.icao24;
           trail.version = ver;
+          trail.mode = mode;
           trail.path = [];
+          trail.colors = [];
           if (tr)
             for (let i = 0; i < tr.pts.length; i += 4) {
               const y = Math.PI * (1 - 2 * tr.pts[i + 1]);
               const alt = tr.pts[i + 2];
               trail.path.push([tr.pts[i] * 360 - 180, Math.atan(Math.sinh(y)) / RAD, alt === alt ? alt : 0]);
+              // Coloured like the 2D trail: altitude, speed or climb / descent (see the panel).
+              trail.colors.push([...hex(segmentColor(mode, tr.pts, i)), 255]);
             }
         }
+        const alpha = following ? 140 : 235;
+        const colors = trail.colors.map((c): RGBA4 => [c[0], c[1], c[2], alpha]);
+        colors.push(colors.length ? colors[colors.length - 1] : [255, 214, 90, alpha]);
         layers.push(
-          new PathLayer<{ path: [number, number, number][] }>({
+          new PathLayer<{ path: [number, number, number][]; colors: RGBA4[] }>({
             id: 'trail',
-            data: [{ path: [...trail.path, [sel.p[0], sel.p[1], sel.p[2]]] }],
+            data: [{ path: [...trail.path, [sel.p[0], sel.p[1], sel.p[2]]], colors }],
             getPath: (d) => d.path,
-            getColor: following ? [255, 214, 90, 110] : [255, 214, 90, 210],
+            getColor: (d) => d.colors as unknown as RGBA4,
             getWidth: following ? 2 : 3,
             widthUnits: 'pixels',
             widthMinPixels: 2,

@@ -305,7 +305,8 @@ export function MapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, options.firs]);
 
-  // Route lines for the selected flight: flown part faint, remaining part dashed.
+  // Route lines for the selected flight, in neutral white so that colour always means data
+  // (the trail): flown part faint, remaining part dashed.
   useEffect(() => {
     const group = routeRef.current;
     if (!group) return;
@@ -314,11 +315,11 @@ export function MapView({
     const here: L.LatLngTuple = [selected.lat, selected.lon];
     const from: L.LatLngTuple = [route.origin.lat, route.origin.lon];
     const to: L.LatLngTuple = [route.destination.lat, route.destination.lon];
-    const style = { interactive: false, color: '#36e3c4', weight: 1.5 };
-    L.polyline(greatCircle(from, here), { ...style, opacity: 0.3 }).addTo(group);
-    L.polyline(greatCircle(here, to), { ...style, opacity: 0.75, dashArray: '2 6' }).addTo(group);
+    const style = { interactive: false, color: '#e8eef8', weight: 1.5 };
+    L.polyline(greatCircle(from, here), { ...style, opacity: 0.22 }).addTo(group);
+    L.polyline(greatCircle(here, to), { ...style, opacity: 0.6, dashArray: '2 6' }).addTo(group);
     for (const ap of [route.origin, route.destination]) {
-      L.circleMarker([ap.lat, ap.lon], { radius: 4, color: '#36e3c4', weight: 1.5, fillColor: '#05080f', fillOpacity: 1 })
+      L.circleMarker([ap.lat, ap.lon], { radius: 4, color: '#e8eef8', weight: 1.5, fillColor: '#05080f', fillOpacity: 1 })
         .bindTooltip(`${ap.iata ?? ap.icao} · ${ap.city || ap.name}`, { permanent: true, direction: 'top', className: 'airport-label', offset: [0, -4] })
         .addTo(group);
     }

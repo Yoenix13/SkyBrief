@@ -234,6 +234,7 @@ src/
   map/WeatherLayer.ts        Weather maps: interpolated colour fields, isobars, wind particles, stations, SIGMETs
   map/FirLayer.ts            FIR outlines and labels
   map/trails.ts              Position history per aircraft
+  map/trailColors.ts         What the trail colour means (altitude, speed, climb / descent) and its legend
   map/shapes.ts              Aircraft silhouettes by type
   map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand): sky, motion, follow camera
   map3d/models.ts            3D aircraft models by type, built in code

@@ -3,6 +3,7 @@ import type { Aircraft } from '../types';
 import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
 import type { Leg, Schedule, ScheduleState } from '../api/schedule';
+import { TRAIL_MODES, setTrailColorMode, trailLegend, useTrailColorMode } from '../map/trailColors';
 import { useNow } from '../hooks/useNow';
 import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import { AirlineLogo, Flag } from './badges';
@@ -97,6 +98,7 @@ export function AircraftPanel({ aircraft: a, route, schedule, live, onClose }: P
       <RouteCard aircraft={a} route={route} schedule={schedule.status === 'done' ? schedule.schedule : null} />
       {schedule.status === 'loading' && <div className="route route--muted">Looking up schedule…</div>}
       {schedule.status === 'done' && schedule.schedule && <ScheduleCard s={schedule.schedule} />}
+      <TrailKey />
 
       <div className="instruments">
         <Instrument label="Altitude" value={formatAltitude(a.baroAltitude, a.onGround)} sub={fl ?? 'baro'} />
@@ -217,6 +219,44 @@ function RouteCard({ aircraft: a, route, schedule }: { aircraft: Aircraft; route
           ? "Today's flight from the airline schedule (AirLabs)"
           : 'Usual route for this callsign · arrival estimated from current ground speed'}
       </div>
+    </div>
+  );
+}
+
+/** What the trail colour means, with a switch between altitude, speed and climb / descent. */
+function TrailKey() {
+  const mode = useTrailColorMode();
+  const { items, unit } = trailLegend(mode);
+  return (
+    <div className="trailkey" aria-label="Trail colour">
+      <div className="trailkey__head">
+        <span className="trailkey__title">Trail colour</span>
+        <div className="trailkey__modes" role="radiogroup" aria-label="Colour the trail by">
+          {TRAIL_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === m.id}
+              className={mode === m.id ? 'on' : ''}
+              title={m.hint}
+              onClick={() => setTrailColorMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="trailkey__scale">
+        {items.map((i) => (
+          <span key={i.label}>
+            <i style={{ background: i.color }} />
+            {i.label}
+          </span>
+        ))}
+        {unit && <em>{unit}</em>}
+      </div>
+      <div className="route__note">Recorded since you opened SkyBrief · the line to the airports is the route</div>
     </div>
   );
 }
