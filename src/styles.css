@@ -2204,3 +2204,233 @@ body {
   position: fixed;
   inset: 0;
 }
+
+/* ---------- Airport ground layout (zoom 13+) ---------- */
+
+.layout-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 435; /* below the airport markers and the aircraft */
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+/* ---------- GPS own-ship and taxi card ---------- */
+
+.ownship {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 460; /* above the airport layout, airports and aircraft canvases */
+  pointer-events: none;
+  width: 0;
+  height: 0;
+}
+.ownship__ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(54, 227, 196, 0.6);
+  background: rgba(54, 227, 196, 0.08);
+}
+.ownship svg {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  overflow: visible;
+  transition: transform 0.4s ease;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7));
+}
+.ownship__arrow {
+  fill: var(--cyan);
+  stroke: #04110e;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  display: none;
+}
+.ownship__dot {
+  fill: var(--cyan);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.ownship--moving .ownship__arrow {
+  display: block;
+}
+.ownship--moving .ownship__dot {
+  display: none;
+}
+
+.taxi {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1001;
+  width: min(380px, calc(100vw - 24px));
+  padding: 10px 12px;
+  font-size: 12px;
+  border-radius: var(--radius);
+}
+.taxi--caution {
+  box-shadow: 0 0 0 1.5px var(--amber), 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.taxi--danger {
+  box-shadow: 0 0 0 2px var(--red), 0 10px 30px rgba(0, 0, 0, 0.45);
+  animation: taxi-alert 1s ease-in-out infinite alternate;
+}
+@keyframes taxi-alert {
+  to {
+    box-shadow: 0 0 0 2px var(--red), 0 0 24px rgba(255, 93, 108, 0.55);
+  }
+}
+.taxi__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.taxi__head strong {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.taxi__acc {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.taxi__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.taxi__dot--on {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+.taxi__dot--waiting {
+  background: var(--amber);
+  animation: me-pulse 1.4s infinite;
+}
+.taxi__dot--error {
+  background: var(--red);
+}
+.taxi__stop,
+.taxi__recentre {
+  border: 1px solid var(--stroke-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 3px 9px;
+  font: inherit;
+  cursor: pointer;
+}
+.taxi__stop:hover,
+.taxi__recentre:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.taxi__nums {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.taxi__nums div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  font-family: var(--mono);
+}
+.taxi__nums span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.taxi__nums b {
+  font-size: 18px;
+  color: #fff;
+  margin-left: auto;
+}
+.taxi__nums small {
+  color: var(--muted);
+}
+.taxi__where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.taxi__on {
+  font-weight: 700;
+  font-size: 14px;
+  padding: 2px 8px;
+  background: #0b0b0b;
+  color: #ffd23f;
+  border: 1px solid #ffd23f;
+  border-radius: 3px;
+  font-family: var(--mono);
+}
+.taxi__on--dim {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 12px;
+  font-family: var(--sans);
+  padding: 0;
+}
+.taxi__alert {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 3px;
+}
+.taxi__alert--danger {
+  background: #d0021b;
+  color: #fff;
+}
+.taxi__alert--caution {
+  background: rgba(255, 181, 71, 0.18);
+  color: var(--amber);
+  border: 1px solid rgba(255, 181, 71, 0.5);
+}
+.taxi__error {
+  margin: 8px 0 0;
+  color: var(--amber);
+}
+.taxi__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.taxi__foot span {
+  margin-left: auto;
+}
+
+.layout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 210, 63, 0.45);
+  background: rgba(255, 210, 63, 0.08);
+  color: #ffd23f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.layout-btn:hover {
+  background: rgba(255, 210, 63, 0.16);
+}

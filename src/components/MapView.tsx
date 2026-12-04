@@ -3,6 +3,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { AircraftLayer } from '../map/AircraftLayer';
 import { AirportLayer } from '../map/AirportLayer';
+import { AirportLayoutLayer, type GroundPosition } from '../map/AirportLayoutLayer';
+import type { GpsFix, GpsState } from '../hooks/useGpsTrack';
+import { TaxiCard } from './TaxiCard';
+import { OwnshipLayer } from '../map/OwnshipLayer';
 import { DayNight } from '../map/terminator';
 import { addBasemap } from '../map/basemap';
 import { WeatherLayer } from '../map/WeatherLayer';
@@ -39,6 +43,9 @@ interface Props {
   options: MapOptions;
   focus: MapFocus | null;
   userLocation: UserLocation | null;
+  /** Live GPS own-ship (taxi mode), if switched on. */
+  gps: { state: GpsState; fix: GpsFix | null; error: string | null } | null;
+  onStopGps: () => void;
   /** A click on an aircraft, an airport, or anywhere else (a point briefing). */
   onPick: (s: Selection) => void;
   onViewChange: (view: BBox) => void;
@@ -107,6 +114,8 @@ export function MapView({
   options,
   focus,
   userLocation,
+  gps,
+  onStopGps,
   onPick,
   onViewChange,
 }: Props) {
@@ -116,6 +125,11 @@ export function MapView({
   const dayNightRef = useRef<DayNight | null>(null);
   const markerRef = useRef<L.LayerGroup | null>(null);
   const meRef = useRef<L.LayerGroup | null>(null);
+  const layoutRef = useRef<AirportLayoutLayer | null>(null);
+  const ownRef = useRef<OwnshipLayer | null>(null);
+  const followRef = useRef(true);
+  const [following, setFollowing] = useState(true);
+  const [ground, setGround] = useState<GroundPosition | null>(null);
   const [map, setMap] = useState<L.Map | null>(null);
   const [zoom, setZoom] = useState(0);
   const airportsOn = useRef(options.airports);
@@ -134,7 +148,7 @@ export function MapView({
       center: [start.lat, start.lng],
       zoom: start.zoom,
       minZoom: 3,
-      maxZoom: 14,
+      maxZoom: 19, // close enough to see taxiways and stands (airport layout from zoom 13)
       zoomControl: false,
       worldCopyJump: true,
       preferCanvas: true,
@@ -144,6 +158,15 @@ export function MapView({
 
     const airports = new AirportLayer();
     airportLayerRef.current = airports;
+    const layout = new AirportLayoutLayer().addTo(map);
+    layoutRef.current = layout;
+    airports.hideRunways = () => layout.detailed;
+    layout.onChange = () => airports.redraw();
+    // Dragging the map stops following the GPS position (the card offers to re-centre).
+    map.on('dragstart', () => {
+      followRef.current = false;
+      setFollowing(false);
+    });
     const layer = new AircraftLayer().addTo(map);
     layerRef.current = layer;
     mapRef.current = map;
@@ -162,13 +185,17 @@ export function MapView({
       .then((d) => {
         major = d.airports;
         if (!smallLoaded) airports.setAirports(major);
+        layout.refresh(); // airports known now: load the layout if already zoomed in on one
       })
       .catch(() => {});
     const maybeLoadSmall = () => {
       if (smallLoaded || !airportsOn.current || map.getZoom() < SMALL_AIRPORTS_ZOOM) return;
       smallLoaded = true;
       void Promise.all([loadMajorAirports(), ensureSmall()])
-        .then(([m, small]) => airports.setAirports([...m.airports, ...small]))
+        .then(([m, small]) => {
+          airports.setAirports([...m.airports, ...small]);
+          layout.refresh();
+        })
         .catch(() => (smallLoaded = false));
     };
     map.on('zoomend', maybeLoadSmall);
@@ -222,6 +249,8 @@ export function MapView({
       dayNightRef.current?.disable();
       dayNightRef.current = null;
       airportLayerRef.current = null;
+      layoutRef.current = null;
+      ownRef.current = null;
       setMap(null);
       map.remove();
       routeRef.current = null;
@@ -285,6 +314,35 @@ export function MapView({
       icon: L.divIcon({ className: 'me', html: '<span></span>', iconSize: [16, 16], iconAnchor: [8, 8] }),
     }).addTo(g);
   }, [userLocation]);
+  // GPS own-ship: an arrow pointing along the track (a dot while standing still), the
+  // accuracy circle, and the map following it until the user drags the map.
+  const fix = gps?.fix ?? null;
+  const gpsOn = !!gps && gps.state !== 'off';
+  useEffect(() => {
+    followRef.current = true;
+    setFollowing(true);
+  }, [gpsOn]);
+  const firstFix = useRef(true);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    if (!fix) {
+      ownRef.current?.remove();
+      ownRef.current = null;
+      firstFix.current = true;
+      setGround(null);
+      return;
+    }
+    const ll: L.LatLngTuple = [fix.lat, fix.lon];
+    ownRef.current ??= new OwnshipLayer().addTo(m);
+    ownRef.current.set(fix.lat, fix.lon, fix.accuracyM, fix.trackDeg);
+    if (firstFix.current) {
+      firstFix.current = false;
+      m.setView(ll, Math.max(m.getZoom(), 16));
+    } else if (followRef.current) m.panTo(ll, { animate: true, duration: 0.5 });
+    setGround(layoutRef.current?.describe(fix.lat, fix.lon, fix.trackDeg) ?? null);
+  }, [fix]);
+
   useEffect(() => layerRef.current?.setLiveMotion(options.liveMotion), [options.liveMotion]);
   useEffect(() => layerRef.current?.setLabels(options.labels), [options.labels]);
   useEffect(() => layerRef.current?.setTrails(options.trails), [options.trails]);
@@ -329,9 +387,24 @@ export function MapView({
     <>
       <div ref={containerRef} className="map" role="application" aria-label="Live air traffic map" />
       {map && <MapInfo map={map} zoom={zoom} />}
+      {gps && gps.state !== 'off' && (
+        <TaxiCard
+          state={gps.state}
+          fix={fix}
+          error={gps.error}
+          ground={ground}
+          following={following}
+          onRecentre={() => {
+            followRef.current = true;
+            setFollowing(true);
+            if (fix) mapRef.current?.setView([fix.lat, fix.lon], Math.max(mapRef.current.getZoom(), 16));
+          }}
+          onStop={onStopGps}
+        />
+      )}
       {coverage && !coverage.complete && (
         <div className="coverage-hint glass" role="status">
-          Zoomed out too far to load every flight: showing traffic around the map centre · zoom in to see all
+          Zoomed out too far to load every flight at once: showing the busiest areas · zoom in to see all
         </div>
       )}
     </>

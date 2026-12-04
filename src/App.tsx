@@ -15,6 +15,7 @@ import { Icon } from './components/icons';
 // MapLibre + deck.gl are large: load them only when 3D is switched on.
 const Map3D = lazy(() => import('./map3d/Map3D'));
 import { useAircraftFeed } from './hooks/useAircraftFeed';
+import { useGpsTrack } from './hooks/useGpsTrack';
 import { useRoute } from './api/routes';
 import { routeWithSchedule, useSchedule } from './api/schedule';
 import type { Airport } from './data/airports';
@@ -32,6 +33,7 @@ export default function App() {
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [locating, setLocating] = useState<'idle' | 'busy' | 'error'>('idle');
   const selectedId = selection?.kind === 'aircraft' ? selection.id : null;
+  const gps = useGpsTrack();
 
   // Remember the last known state of the selection so the panel survives the aircraft
   // briefly dropping out of the feed (coverage gaps are common at low altitude).
@@ -114,7 +116,9 @@ export default function App() {
         route={route.status === 'done' ? route.route : null}
         options={options}
         focus={focus}
-        userLocation={userLocation}
+        userLocation={gps.state === 'off' ? userLocation : null}
+        gps={gps.state === 'off' ? null : gps}
+        onStopGps={gps.stop}
         onPick={setSelection}
         onViewChange={feed.setView}
       />
@@ -131,6 +135,23 @@ export default function App() {
       />
       <SearchBox aircraft={feed.aircraft} onPick={onSearch} />
       <Toolbar options={options} onToggle={toggle} onSet={set} onLocate={locate} locating={locating}>
+        {!view3d && (
+          <button
+            className={`tool ${gps.state !== 'off' ? 'tool--on' : ''} ${gps.state === 'error' ? 'tool--error' : ''}`}
+            aria-pressed={gps.state !== 'off'}
+            title={
+              gps.state !== 'off'
+                ? 'Stop following my GPS position'
+                : 'Taxi mode: follow my GPS position on the airport layout (taxiways, holding points, stands). Not for navigation.'
+            }
+            onClick={() => (gps.state === 'off' ? gps.start() : gps.stop())}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+              <path d="M12 3l6 16-6-3.5L6 19z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+            <span>Taxi</span>
+          </button>
+        )}
         <FilterMenu filter={filter} onChange={setFilter} shown={shown.length} total={feed.aircraft.length} />
         <button
           className={`tool ${view3d ? 'tool--on' : ''}`}
@@ -154,6 +175,7 @@ export default function App() {
           airport={selection.airport}
           aircraft={feed.aircraft}
           onSelectAircraft={selectAircraft}
+          onShowLayout={view3d ? undefined : () => flyTo(selection.airport.lat, selection.airport.lon, 15)}
           onClose={close}
         />
       )}
