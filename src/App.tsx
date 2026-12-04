@@ -97,7 +97,6 @@ export default function App() {
           <Map3D
             aircraft={shown}
             selectedId={selectedId}
-            basemap={options.basemap}
             focus={focus}
             onPick={(id) => setSelection(id ? { kind: 'aircraft', id } : null)}
             onViewChange={feed.setView}

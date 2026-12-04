@@ -1882,26 +1882,104 @@ body {
   color: var(--text);
 }
 
-.map3d .maplibregl-ctrl-bottom-right {
-  bottom: 16px;
+.map3d__controls {
+  position: fixed;
   right: 16px;
+  bottom: 40px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
 }
 
-.app:has(.panel) .map3d .maplibregl-ctrl-bottom-right {
+.app:has(.panel) .map3d__controls {
   right: 372px;
 }
 
-.map3d .maplibregl-ctrl-group {
-  background: var(--glass-strong);
-  border: 1px solid var(--stroke);
+.map3d__controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
 }
 
-.map3d .maplibregl-ctrl-group button + button {
-  border-top-color: var(--stroke);
+.map3d__controls button:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.map3d .maplibregl-ctrl-icon {
-  filter: invert(0.85);
+.map3d__controls button:focus-visible,
+.map3d__follow button:focus-visible {
+  outline: 2px solid var(--accent, #36e3c4);
+  outline-offset: 1px;
+}
+
+.map3d__sep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--stroke);
+}
+
+.map3d__follow {
+  position: fixed;
+  left: 50%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.app:has(.panel) .map3d__follow {
+  left: calc(50% - 178px);
+}
+
+.map3d__follow-label {
+  padding: 0 8px 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.map3d__follow button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map3d__follow button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.map3d__follow button.on {
+  background: #ffd25a;
+  color: #1a1404;
+}
+
+.map3d__follow-hint {
+  padding: 0 8px;
+  color: var(--muted);
+}
+
+.map3d--follow canvas {
+  cursor: move;
 }
 
 .map3d .maplibregl-ctrl-attrib {
@@ -1914,8 +1992,13 @@ body {
 }
 
 @media (max-width: 640px) {
-  .map3d__hint {
+  .map3d__hint,
+  .map3d__follow-hint {
     display: none;
+  }
+
+  .map3d__follow {
+    bottom: 64px;
   }
 }
 
