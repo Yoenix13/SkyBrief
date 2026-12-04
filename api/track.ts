@@ -1,11 +1,11 @@
 /**
  * GET /api/track?hex=4ca7b5  — the path an aircraft has flown on its current flight, from
  * takeoff to now, every turn included. The live feeds only give the current position, so this
- * asks the services that keep history, first one that answers wins:
+ * asks the OpenSky Network's tracks API (its official API; with OPENSKY_CLIENT_ID / _SECRET
+ * set it uses the account's token and quota), cut to the current flight.
  *
- *  1. adsb.lol and airplanes.live: full-resolution traces of the day (tar1090 "trace_full" plus
- *     "trace_recent"), cut to the current flight;
- *  2. the OpenSky Network's track of the flight (if OPENSKY_CLIENT_ID / _SECRET are set).
+ * The trace files behind the adsb.lol and airplanes.live maps are not used: those services
+ * reserve them for people viewing their maps and block automated clients.
  *
  * Answers are cached for a minute here and by Vercel's CDN.
  * Kept self-contained (no local imports) so the Vercel builder needs no module resolution.
@@ -17,7 +17,6 @@ const CACHE_MS = 60_000;
 const GAP_S = 30 * 60;
 const MAX_POINTS = 4000;
 
-const TRACE_HOSTS = ['https://adsb.lol', 'https://globe.airplanes.live'];
 const OPENSKY_TOKEN = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
 
 /** [unix s, lat, lon, altitude ft (0 on the ground, null unknown)] */
@@ -36,16 +35,6 @@ function json(status: number, body: string, maxAge: number): Response {
     status,
     headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${maxAge}, s-maxage=${maxAge}` },
   });
-}
-
-/** JSON that may come gzip-compressed without a Content-Encoding header (tar1090 does that). */
-async function readJson(r: Response): Promise<unknown> {
-  const buf = new Uint8Array(await r.arrayBuffer());
-  if (buf[0] === 0x1f && buf[1] === 0x8b) {
-    const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
-    return JSON.parse(await new Response(stream).text());
-  }
-  return JSON.parse(new TextDecoder().decode(buf));
 }
 
 /** The last flight in a list of points (oldest first): from its takeoff (or a long gap) to the end. */
@@ -78,36 +67,6 @@ function thin(pts: TrackPoint[]): TrackPoint[] {
   for (let i = 0; i < pts.length; i += step) out.push(pts[Math.floor(i)]);
   out[out.length - 1] = pts[pts.length - 1];
   return out;
-}
-
-type TraceFile = { timestamp?: number; trace?: unknown[][] };
-
-function fromTrace(f: TraceFile | null): TrackPoint[] {
-  if (!f || typeof f.timestamp !== 'number' || !Array.isArray(f.trace)) return [];
-  const out: TrackPoint[] = [];
-  for (const p of f.trace) {
-    const [dt, lat, lon, alt] = p;
-    if (typeof dt !== 'number' || typeof lat !== 'number' || typeof lon !== 'number') continue;
-    out.push([Math.round(f.timestamp + dt), Math.round(lat * 1e5) / 1e5, Math.round(lon * 1e5) / 1e5, alt === 'ground' ? 0 : typeof alt === 'number' ? Math.max(1, alt) : null]);
-  }
-  return out;
-}
-
-async function fromTraceHost(host: string, hex: string): Promise<TrackPoint[] | null> {
-  const dir = `${host}/data/traces/${hex.slice(-2)}`;
-  const get = async (name: string) => {
-    const r = await fetch(`${dir}/${name}_${hex}.json`, {
-      headers: { 'user-agent': 'SkyBrief/1.0 (flight path)', accept: 'application/json', referer: `${host}/` },
-      signal: AbortSignal.timeout(8000),
-    });
-    return r.ok ? ((await readJson(r)) as TraceFile) : null;
-  };
-  const [full, recent] = await Promise.all([get('trace_full').catch(() => null), get('trace_recent').catch(() => null)]);
-  const a = fromTrace(full);
-  const b = fromTrace(recent);
-  if (!a.length && !b.length) return null;
-  const last = a.length ? a[a.length - 1][0] : -Infinity;
-  return [...a, ...b.filter((p) => p[0] > last)];
 }
 
 async function openskyToken(): Promise<string | null> {
@@ -156,10 +115,7 @@ export async function handleTrack(request: Request): Promise<Response> {
     return json(status, body, 60);
   };
 
-  const sources: [string, () => Promise<TrackPoint[] | null>][] = [
-    ...TRACE_HOSTS.map((h): [string, () => Promise<TrackPoint[] | null>] => [new URL(h).hostname.replace(/^globe\./, ''), () => fromTraceHost(h, hex)]),
-    ['opensky-network.org', () => fromOpenSky(hex)],
-  ];
+  const sources: [string, () => Promise<TrackPoint[] | null>][] = [['opensky-network.org', () => fromOpenSky(hex)]];
   for (const [source, get] of sources) {
     try {
       const pts = await get();

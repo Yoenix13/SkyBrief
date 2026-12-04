@@ -19,9 +19,9 @@
 ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
 ![Data: adsb.fi](https://img.shields.io/badge/traffic-adsb.fi-36e3c4)
 
-<img src="docs/screenshots/3d-demo.webp" width="880" alt="SkyBrief 3D view: live traffic over Tokyo Bay, then the camera follows a Japan Airlines flight climbing out of Haneda">
+<img src="docs/screenshots/demo.webp" width="880" alt="SkyBrief: live traffic over East Asia loading busiest areas first, then a Japan Airlines departure from Tokyo Haneda selected, its trail growing as it climbs, then the 3D follow camera behind it">
 
-<sub>Live traffic over Tokyo in the 3D view, then <b>Follow</b> mode riding behind JAL187 out of Haneda. Recorded from the app with real data.</sub>
+<sub>East Asia loading busiest areas first · JAL521 picked from the search · five minutes of its climb out of Haneda in time-lapse, the trail coloured by altitude · then the 3D <b>Follow</b> camera behind it. Recorded from the app with real data.</sub>
 
 </div>
 
@@ -31,7 +31,8 @@
 
 | | |
 |---|---|
-| ✈️ **Every aircraft, live** | Thousands of flights refreshed every 3 seconds, gliding smoothly between updates, coloured by altitude |
+| ✈️ **Every aircraft, live** | Thousands of flights refreshed every 3 seconds, gliding smoothly between updates, coloured by altitude; zoomed out, the busiest areas load first |
+| 🧭 **Exact flight path** | The selected flight's trail with every turn, coloured by the altitude flown, and a grey line to its departure and destination |
 | 🛰️ **Realistic 3D** | Satellite imagery on real terrain, a sky lit by the real sun, 3D buildings, runways and a 3D model for each type of aircraft |
 | 🎥 **Follow & cockpit cameras** | Chase any flight from behind or ride in the cockpit; drag to look around |
 | 🌦️ **Aviation weather** | Radar, METAR flight categories, SIGMETs, wind and temperature at flight levels, clouds, isobars, icing, thunderstorms, each with a legend that explains it |
@@ -60,6 +61,10 @@
 
 <table>
 <tr>
+<td width="50%"><img src="docs/screenshots/flight-path.jpg" alt="Japan Airlines JAL521 climbing out of Tokyo Haneda with its trail curving over Tokyo Bay, coloured by altitude"><br><sub><b>Flight path.</b> JAL521 out of Haneda: the trail curves over Tokyo Bay, green to teal as it climbs; the grey line runs to Sapporo.</sub></td>
+<td width="50%"><img src="docs/screenshots/traffic-wide.jpg" alt="Europe at zoom 4 with over 2,000 live aircraft"><br><sub><b>Wide views.</b> Over 2,000 aircraft across Europe: zoomed out, the busiest areas are loaded first.</sub></td>
+</tr>
+<tr>
 <td width="50%"><img src="docs/screenshots/map.jpg" alt="Dark map of the Benelux and western Germany full of live traffic coloured by altitude"><br><sub><b>Live traffic.</b> Every aircraft over western Europe, coloured by altitude band, with callsigns and airports.</sub></td>
 <td width="50%"><img src="docs/screenshots/flight.jpg" alt="British Airways flight from Hong Kong to London Heathrow selected, with route, altitude, speed and track"><br><sub><b>Flight details.</b> Route, progress, instruments, airline and aircraft for a British Airways A35K into Heathrow.</sub></td>
 </tr>
@@ -86,9 +91,10 @@
   and aircraft type, plus a 3-minute projected track
 - **Schedule** from [AirLabs](https://airlabs.co): scheduled, estimated and actual departure and
   arrival times, delays, terminals, gates and baggage belt
-- **Flight path**: the selected flight's exact path since takeoff, every turn and holding pattern
-  included (traces from adsb.lol / airplanes.live, or OpenSky), coloured by the altitude flown;
-  the thin grey line to the airports is the route
+- **Flight path**: the selected flight's exact path, every turn and holding pattern included,
+  coloured by the altitude flown; from takeoff when the OpenSky Network has the flight's track,
+  otherwise from when SkyBrief first saw it. The thin grey line to the airports is the route.
+  The selected flight's area keeps loading however far you zoom out
 - **Trails**: where every aircraft has flown since the page opened, coloured by altitude
 - **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
   military, emergencies
@@ -211,7 +217,7 @@ api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
 api/schedule.ts              AirLabs flight schedule proxy (key server-side, 20 min cache); a Vercel Function
-api/track.ts                 Flight path since takeoff (adsb.lol / airplanes.live traces, OpenSky tracks); a Vercel Function
+api/track.ts                 Flight path since takeoff (OpenSky tracks API, cut to the current flight); a Vercel Function
 api/layout.ts                Airport ground layout from OpenStreetMap (Overpass), compacted, cached a week; a Vercel Function
 api/metar.ts                 aviationweather.gov proxy (no CORS there): METAR / TAF by station, every
                              station worldwide (?all=1), SIGMETs (?sigmets=1); a Vercel Function
