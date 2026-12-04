@@ -18,6 +18,7 @@ import { useAircraftFeed } from './hooks/useAircraftFeed';
 import { useGpsTrack } from './hooks/useGpsTrack';
 import { useRoute } from './api/routes';
 import { routeWithSchedule, useSchedule } from './api/schedule';
+import { useFlightPath } from './api/track';
 import type { Airport } from './data/airports';
 import type { Aircraft, Selection } from './types';
 
@@ -48,6 +49,7 @@ export default function App() {
   const close = useCallback(() => setSelection(null), []);
   const usualRoute = useRoute(selected?.callsign ?? null);
   const schedule = useSchedule(selected?.callsign ?? null);
+  useFlightPath(selectedId);
   const route = useMemo(() => routeWithSchedule(usualRoute, schedule), [usualRoute, schedule]);
   const { options, toggle, set } = useMapOptions();
 

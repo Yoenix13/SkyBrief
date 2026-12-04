@@ -74,14 +74,14 @@ export function segmentColor(mode: TrailColorMode, pts: number[], k: number): st
 // ---- the chosen mode, remembered between visits ------------------------------------------
 
 const KEY = 'skybrief:trailColor';
-let mode: TrailColorMode = (() => {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v === 'speed' || v === 'vertical' ? v : 'altitude';
-  } catch {
-    return 'altitude';
-  }
-})();
+try {
+  localStorage.removeItem(KEY);
+} catch {
+  /* private mode */
+}
+// The panel no longer offers a choice: trails are coloured by altitude, matching the aircraft
+// icons and the legend at the bottom of the map. The other modes stay for a possible switch.
+let mode: TrailColorMode = 'altitude';
 const listeners = new Set<() => void>();
 
 export const getTrailColorMode = () => mode;

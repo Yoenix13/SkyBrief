@@ -86,7 +86,10 @@
   and aircraft type, plus a 3-minute projected track
 - **Schedule** from [AirLabs](https://airlabs.co): scheduled, estimated and actual departure and
   arrival times, delays, terminals, gates and baggage belt
-- **Trails**: where each aircraft has flown since the page opened, coloured by altitude
+- **Flight path**: the selected flight's exact path since takeoff, every turn and holding pattern
+  included (traces from adsb.lol / airplanes.live, or OpenSky), coloured by the altitude flown;
+  the thin grey line to the airports is the route
+- **Trails**: where every aircraft has flown since the page opened, coloured by altitude
 - **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
   military, emergencies
 </details>
@@ -208,6 +211,7 @@ api/opensky/states/all.ts    OpenSky proxy (OAuth2 token cache, param allow-list
 api/adsbfi.ts                adsb.fi proxy: 1.1 s spacing, 2.5 s cache; a Vercel Function
 api/adsb.ts                  adsb.lol proxy with a 10 s cache; a Vercel Function
 api/schedule.ts              AirLabs flight schedule proxy (key server-side, 20 min cache); a Vercel Function
+api/track.ts                 Flight path since takeoff (adsb.lol / airplanes.live traces, OpenSky tracks); a Vercel Function
 api/layout.ts                Airport ground layout from OpenStreetMap (Overpass), compacted, cached a week; a Vercel Function
 api/metar.ts                 aviationweather.gov proxy (no CORS there): METAR / TAF by station, every
                              station worldwide (?all=1), SIGMETs (?sigmets=1); a Vercel Function
@@ -225,6 +229,7 @@ src/
   api/opensky.ts             fetch + parse OpenSky state vectors; RateLimitError on 429
   api/adsblol.ts             fetch + parse adsb.fi / adsb.lol (point + radius), converted to the same units
   api/schedule.ts            Flight schedule client (AirLabs, via /api/schedule)
+  api/track.ts               Loads the selected flight's path since takeoff into its trail
   api/metar.ts               METAR + TAF client, flight category, ceiling
   api/place.ts               Open-Meteo weather + winds aloft, place search; BigDataCloud reverse geocoding
   data/airports.ts           Airport loading (tiered), search, nearest airports, distance / bearing
@@ -250,7 +255,7 @@ src/
   map/WeatherLayer.ts        Weather maps: interpolated colour fields, isobars, wind particles, stations, SIGMETs
   map/FirLayer.ts            FIR outlines and labels
   map/trails.ts              Position history per aircraft
-  map/trailColors.ts         What the trail colour means (altitude, speed, climb / descent) and its legend
+  map/trailColors.ts         Trail colours (by altitude)
   map/shapes.ts              Aircraft silhouettes by type
   map3d/Map3D.tsx            3D view (MapLibre + deck.gl, loaded on demand): sky, motion, follow camera
   map3d/models.ts            3D aircraft models by type, built in code

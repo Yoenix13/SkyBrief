@@ -615,11 +615,18 @@ export default function Map3D({ aircraft, selectedId, focus, onPick, onViewChang
           trail.path = [];
           trail.colors = [];
           if (tr)
-            for (let i = 0; i < tr.pts.length; i += 4) {
+            for (let i = 0, prevLon = NaN; i < tr.pts.length; i += 4) {
               const y = Math.PI * (1 - 2 * tr.pts[i + 1]);
               const alt = tr.pts[i + 2];
-              trail.path.push([tr.pts[i] * 360 - 180, Math.atan(Math.sinh(y)) / RAD, alt === alt ? alt : 0]);
-              // Coloured like the 2D trail: altitude, speed or climb / descent (see the panel).
+              // Keep longitudes continuous across the date line.
+              let lon = tr.pts[i] * 360 - 180;
+              if (prevLon === prevLon) {
+                while (lon - prevLon > 180) lon -= 360;
+                while (lon - prevLon < -180) lon += 360;
+              }
+              prevLon = lon;
+              trail.path.push([lon, Math.atan(Math.sinh(y)) / RAD, alt === alt ? alt : 0]);
+              // Coloured like the 2D trail (by altitude).
               trail.colors.push([...hex(segmentColor(mode, tr.pts, i)), 255]);
             }
         }
