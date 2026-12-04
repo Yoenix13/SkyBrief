@@ -6,7 +6,7 @@
 
 **Live air traffic, weather and airspace for pilots, in 2D and 3D.**
 
-*A YOENIX Labs project: software engineering for aviation.*
+*A YOENIX Labs project.*
 
 [**Open the live app →**](https://skybrief-olive.vercel.app)
 
