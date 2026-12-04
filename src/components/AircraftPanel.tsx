@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Aircraft } from '../types';
 import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
-import { useSchedule, type Leg, type Schedule } from '../api/schedule';
+import type { Leg, Schedule, ScheduleState } from '../api/schedule';
 import { useNow } from '../hooks/useNow';
 import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import { AirlineLogo, Flag } from './badges';
@@ -25,6 +25,7 @@ import {
 interface Props {
   aircraft: Aircraft;
   route: RouteState;
+  schedule: ScheduleState;
   /** False when the aircraft dropped out of the latest feed (out of range / no signal). */
   live: boolean;
   onClose: () => void;
@@ -50,7 +51,7 @@ const CATEGORY: Record<string, string> = {
   C2: 'Surface service vehicle',
 };
 
-export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
+export function AircraftPanel({ aircraft: a, route, schedule, live, onClose }: Props) {
   const fir = useFir(a.lat, a.lon);
   useEscape(onClose);
 
@@ -65,7 +66,6 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
   const airline = (route.status === 'done' ? route.route?.airline : null) ?? al?.name ?? null;
   const regCc = countryForAddress(a.icao24);
   const regCountry = regCc ? (loaded.countries[regCc]?.name ?? regCc) : null;
-  const schedule = useSchedule(a.callsign);
 
   return (
     <aside className="panel glass" style={{ '--accent': accent } as CSSProperties} aria-label="Aircraft details">
@@ -94,7 +94,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
         </div>
       )}
 
-      <RouteCard aircraft={a} route={route} />
+      <RouteCard aircraft={a} route={route} schedule={schedule.status === 'done' ? schedule.schedule : null} />
       {schedule.status === 'loading' && <div className="route route--muted">Looking up schedule…</div>}
       {schedule.status === 'done' && schedule.schedule && <ScheduleCard s={schedule.schedule} />}
 
@@ -176,7 +176,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
   );
 }
 
-function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteState }) {
+function RouteCard({ aircraft: a, route, schedule }: { aircraft: Aircraft; route: RouteState; schedule: Schedule | null }) {
   if (route.status === 'none') return null;
   if (route.status === 'loading') return <div className="route route--muted">Looking up route…</div>;
   const r = route.route;
@@ -186,7 +186,10 @@ function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteSta
   const toGo = distanceNm(a.lat, a.lon, r.destination.lat, r.destination.lon);
   const progress = total > 0 ? Math.min(1, Math.max(0, 1 - toGo / total)) : 0;
   const gs = a.velocity != null ? toKnots(a.velocity) : 0;
-  const eta = !a.onGround && gs > 50 ? new Date(Date.now() + (toGo / gs) * 3_600_000) : null;
+  const fromSchedule = r.source === 'schedule';
+  // The airline's own estimate when it has one; else from distance to go and ground speed.
+  const airlineEta = fromSchedule ? (schedule?.arr.actual ?? schedule?.arr.estimated ?? null) : null;
+  const eta = airlineEta != null ? new Date(airlineEta * 1000) : !a.onGround && gs > 50 ? new Date(Date.now() + (toGo / gs) * 3_600_000) : null;
 
   return (
     <div className="route">
@@ -202,9 +205,18 @@ function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteSta
       </div>
       <div className="route__meta">
         <span>{nf.format(toGo)} NM to go</span>
-        {eta && <span>Est. arrival ≈ {eta.toISOString().slice(11, 16)}Z</span>}
+        {eta && (
+          <span>
+            {schedule?.arr.actual != null && fromSchedule ? 'Landed' : 'Est. arrival'} {airlineEta != null ? '' : '≈ '}
+            {eta.toISOString().slice(11, 16)}Z
+          </span>
+        )}
       </div>
-      <div className="route__note">Usual route for this callsign · arrival estimated from current ground speed</div>
+      <div className="route__note">
+        {fromSchedule
+          ? "Today's flight from the airline schedule (AirLabs)"
+          : 'Usual route for this callsign · arrival estimated from current ground speed'}
+      </div>
     </div>
   );
 }

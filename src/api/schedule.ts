@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { findAirport, loaded } from '../data/airports';
+import type { Route, RouteState } from './routes';
 
 /**
  * Flight schedule (times, delays, gates) from the /api/schedule proxy (AirLabs). Asked only for
@@ -75,4 +77,23 @@ export function useSchedule(callsign: string | null): ScheduleState {
     };
   }, [callsign]);
   return state;
+}
+
+function airportOf(code: string | null): Route['origin'] | null {
+  if (!code) return null;
+  const a = findAirport(code) ?? loaded.major.find((x) => x.icao === code) ?? null;
+  return a ? { icao: a.icao || a.ident, iata: a.iata || null, name: a.name, city: a.city, country: a.country, lat: a.lat, lon: a.lon } : null;
+}
+
+/**
+ * The route to show: today's departure and arrival from the airline schedule when known (it
+ * beats the "usual route" for charters, diversions and reused callsigns), else the usual route.
+ */
+export function routeWithSchedule(route: RouteState, schedule: ScheduleState): RouteState {
+  const s = schedule.status === 'done' ? schedule.schedule : null;
+  const origin = airportOf(s?.dep.icao ?? null);
+  const destination = airportOf(s?.arr.icao ?? null);
+  if (!origin || !destination) return route;
+  const airline = route.status === 'done' ? (route.route?.airline ?? null) : null;
+  return { status: 'done', route: { airline, origin, destination, source: 'schedule' } };
 }

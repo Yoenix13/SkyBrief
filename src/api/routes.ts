@@ -21,6 +21,8 @@ export interface Route {
   airline: string | null;
   origin: Airport;
   destination: Airport;
+  /** 'schedule': today's flight from the airline schedule (AirLabs); otherwise the usual route. */
+  source?: 'schedule';
 }
 
 interface AdsbdbAirport {
