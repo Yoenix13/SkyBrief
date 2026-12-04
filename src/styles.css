@@ -665,6 +665,118 @@ body {
   color: var(--muted);
 }
 
+/* ---------- Schedule card (AirLabs) ---------- */
+
+.sched {
+  padding: 12px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sched__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sched__title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sched__status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 600 11px var(--mono);
+}
+
+.sched__status--ok {
+  color: #36e3c4;
+  background: rgba(54, 227, 196, 0.12);
+}
+
+.sched__status--late {
+  color: #ffb547;
+  background: rgba(255, 181, 71, 0.14);
+}
+
+.sched__status--bad {
+  color: #ff6b5b;
+  background: rgba(255, 107, 91, 0.14);
+}
+
+.sched__legs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sched__leg--arr {
+  text-align: right;
+}
+
+.sched__label {
+  font-size: 11px;
+  color: #c9d6ea;
+}
+
+.sched__label b {
+  font-family: var(--mono);
+  color: #fff;
+}
+
+.sched__time {
+  margin-top: 2px;
+  font: 700 20px var(--mono);
+  color: #fff;
+}
+
+.sched__tag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.sched__leg--arr .sched__tag {
+  justify-content: flex-end;
+}
+
+.sched__delay {
+  font: 600 11px var(--mono);
+}
+
+.sched__delay--ok {
+  color: #36e3c4;
+}
+
+.sched__delay--slight {
+  color: #c4e85a;
+}
+
+.sched__delay--late {
+  color: #ffb547;
+}
+
+.sched__sub,
+.sched__where {
+  margin-top: 3px;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+.sched__where {
+  color: #c9d6ea;
+}
+
 /* ---------- Panel sections ---------- */
 
 .section__title {

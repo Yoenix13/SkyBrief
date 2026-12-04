@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Aircraft } from '../types';
 import type { RouteState } from '../api/routes';
 import { distanceNm } from '../api/routes';
+import { useSchedule, type Leg, type Schedule } from '../api/schedule';
 import { useNow } from '../hooks/useNow';
 import { CloseButton, Fact, Instrument, Section, useEscape } from './ui';
 import { AirlineLogo, Flag } from './badges';
@@ -64,6 +65,7 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
   const airline = (route.status === 'done' ? route.route?.airline : null) ?? al?.name ?? null;
   const regCc = countryForAddress(a.icao24);
   const regCountry = regCc ? (loaded.countries[regCc]?.name ?? regCc) : null;
+  const schedule = useSchedule(a.callsign);
 
   return (
     <aside className="panel glass" style={{ '--accent': accent } as CSSProperties} aria-label="Aircraft details">
@@ -93,6 +95,8 @@ export function AircraftPanel({ aircraft: a, route, live, onClose }: Props) {
       )}
 
       <RouteCard aircraft={a} route={route} />
+      {schedule.status === 'loading' && <div className="route route--muted">Looking up schedule…</div>}
+      {schedule.status === 'done' && schedule.schedule && <ScheduleCard s={schedule.schedule} />}
 
       <div className="instruments">
         <Instrument label="Altitude" value={formatAltitude(a.baroAltitude, a.onGround)} sub={fl ?? 'baro'} />
@@ -201,6 +205,77 @@ function RouteCard({ aircraft: a, route }: { aircraft: Aircraft; route: RouteSta
         {eta && <span>Est. arrival ≈ {eta.toISOString().slice(11, 16)}Z</span>}
       </div>
       <div className="route__note">Usual route for this callsign · arrival estimated from current ground speed</div>
+    </div>
+  );
+}
+
+const STATUS: Record<string, string> = {
+  scheduled: 'Scheduled',
+  'en-route': 'En route',
+  active: 'En route',
+  landed: 'Landed',
+  cancelled: 'Cancelled',
+  diverted: 'Diverted',
+  incident: 'Incident',
+};
+
+const zulu = (t: number) => `${new Date(t * 1000).toISOString().slice(11, 16)}Z`;
+
+/** Minutes late (positive) or early (negative) for one end of the flight. */
+function legDelay(l: Leg): number | null {
+  const best = l.actual ?? l.estimated;
+  if (best != null && l.scheduled != null) return Math.round((best - l.scheduled) / 60);
+  return l.delay;
+}
+
+/** Departure and arrival times (scheduled, estimated, actual), delays, terminal and gate. */
+function ScheduleCard({ s }: { s: Schedule }) {
+  const late = Math.max(legDelay(s.dep) ?? 0, legDelay(s.arr) ?? 0);
+  const status = s.status ? (STATUS[s.status] ?? s.status) : null;
+  const tone = s.status === 'cancelled' || s.status === 'diverted' ? 'bad' : late >= 15 ? 'late' : 'ok';
+  return (
+    <div className="sched" aria-label="Flight schedule">
+      <div className="sched__head">
+        <span className="sched__title">Schedule{s.flightIata ? ` · ${s.flightIata}` : ''}</span>
+        {status && <span className={`sched__status sched__status--${tone}`}>{late >= 15 && tone !== 'bad' ? `Delayed ${late} min` : status}</span>}
+      </div>
+      <div className="sched__legs">
+        <LegTimes label="Departure" leg={s.dep} kind="dep" />
+        <LegTimes label="Arrival" leg={s.arr} kind="arr" />
+      </div>
+      <div className="route__note">Airline schedule via AirLabs · times in UTC (Z)</div>
+    </div>
+  );
+}
+
+function LegTimes({ label, leg: l, kind }: { label: string; leg: Leg; kind: 'dep' | 'arr' }) {
+  const shown = l.actual ?? l.estimated ?? l.scheduled;
+  const tag = l.actual != null ? (kind === 'dep' ? 'departed' : 'landed') : l.estimated != null ? 'estimated' : 'scheduled';
+  const d = legDelay(l);
+  const where = [l.terminal && `T${l.terminal}`, l.gate && `Gate ${l.gate}`, l.baggage && `Belt ${l.baggage}`].filter(Boolean);
+  return (
+    <div className={`sched__leg sched__leg--${kind}`}>
+      <div className="sched__label">
+        {label}
+        {(l.iata ?? l.icao) && <b> {l.iata ?? l.icao}</b>}
+      </div>
+      <div className="sched__time">{shown != null ? zulu(shown) : '—'}</div>
+      <div className="sched__tag">
+        {tag}
+        {d != null && shown !== l.scheduled && (
+          <span className={`sched__delay ${d >= 15 ? 'sched__delay--late' : d > 0 ? 'sched__delay--slight' : 'sched__delay--ok'}`}>
+            {d > 0 ? `+${d} min` : d < 0 ? `${-d} min early` : 'on time'}
+          </span>
+        )}
+      </div>
+      {l.scheduled != null && shown !== l.scheduled && (
+        <div className="sched__sub">
+          sched. {zulu(l.scheduled)}
+          {l.scheduledLocal && ` · ${l.scheduledLocal} local`}
+        </div>
+      )}
+      {l.scheduled != null && shown === l.scheduled && l.scheduledLocal && <div className="sched__sub">{l.scheduledLocal} local</div>}
+      {where.length > 0 && <div className="sched__where">{where.join(' · ')}</div>}
     </div>
   );
 }
