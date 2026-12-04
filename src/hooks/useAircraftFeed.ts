@@ -150,6 +150,10 @@ function useBoxFeed() {
  * several circles (useTiledFeed); box-based sources (OpenSky) take the whole view at once.
  * The choice is fixed at build time, so the hook order never changes.
  */
-export const useAircraftFeed: () => FeedState & { setView: (v: BBox) => void } = dataSource.circle
+export const useAircraftFeed: () => FeedState & {
+  setView: (v: BBox) => void;
+  /** Keep the area around a point (the selected aircraft) loaded; box feeds ignore it. */
+  setPin?: (p: { lat: number; lon: number } | null) => void;
+} = dataSource.circle
   ? useTiledFeed
   : useBoxFeed;

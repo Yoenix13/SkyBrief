@@ -50,6 +50,11 @@ export default function App() {
   const usualRoute = useRoute(selected?.callsign ?? null);
   const schedule = useSchedule(selected?.callsign ?? null);
   useFlightPath(selectedId);
+  // However far out the map zooms, keep loading the area around the selected flight.
+  const pinLat = selected ? Math.round(selected.lat * 10) / 10 : null;
+  const pinLon = selected ? Math.round(selected.lon * 10) / 10 : null;
+  const setPin = feed.setPin;
+  useEffect(() => setPin?.(pinLat == null || pinLon == null ? null : { lat: pinLat, lon: pinLon }), [setPin, pinLat, pinLon]);
   const route = useMemo(() => routeWithSchedule(usualRoute, schedule), [usualRoute, schedule]);
   const { options, toggle, set } = useMapOptions();
 

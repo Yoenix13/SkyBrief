@@ -117,8 +117,15 @@ export class AirportLayoutLayer extends L.Layer {
   /** Called when layouts arrive or go, so others (runway drawing, GPS) can refresh. */
   onChange: (() => void) | null = null;
 
-  getAttribution() {
-    return 'Airport layout © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · not for navigation';
+  /** The OpenStreetMap credit, shown only while a layout is on screen. */
+  private credited = false;
+  private credit(on: boolean) {
+    const ctl = this._map?.attributionControl;
+    if (!ctl || on === this.credited) return;
+    this.credited = on;
+    const text = 'Airport layout © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · not for navigation';
+    if (on) ctl.addAttribution(text);
+    else ctl.removeAttribution(text);
   }
 
   /** True when a layout with its own runways covers part of the view (hide the simpler ones). */
@@ -140,6 +147,7 @@ export class AirportLayoutLayer extends L.Layer {
   onRemove() {
     cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.credit(false);
     this.canvas.remove();
     return this;
   }
@@ -221,6 +229,7 @@ export class AirportLayoutLayer extends L.Layer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const zoom = map.getZoom();
+    this.credit(zoom >= LAYOUT_FROM && this.shown.size > 0);
     if (zoom < LAYOUT_FROM || !this.shown.size) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 

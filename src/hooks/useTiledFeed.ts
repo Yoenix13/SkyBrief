@@ -61,6 +61,22 @@ function busyScore(key: string): number {
  * Grid cells overlapping a box, nearest the box centre first. If there are more than MAX_CELLS,
  * keeps the busiest ones (see busyScore()), busiest first.
  */
+/** The grid cell around a point (the one whose centre row and column it falls in). */
+function cellAt(lat: number, lon: number): Cell {
+  const i = Math.max(-16, Math.min(16, Math.round(lat / ROW_DEG)));
+  const { n, step } = columns(i);
+  const j = Math.min(n - 1, Math.max(0, Math.floor((lon + 180) / step)));
+  return { key: `${i}:${j}`, lat: i * ROW_DEG, lon: -180 + (j + 0.5) * step, radiusNm: RADIUS_NM, onScreen: true };
+}
+
+/** Adds the cell of the selected aircraft, so it never drops out however far the map zooms out. */
+function withPin(r: { cells: Cell[]; complete: boolean }, pin: { lat: number; lon: number } | null) {
+  if (!pin) return r;
+  const c = cellAt(pin.lat, pin.lon);
+  if (r.cells.some((x) => x.key === c.key)) return r;
+  return { cells: [c, ...r.cells.slice(0, r.complete ? r.cells.length : MAX_CELLS - 1)], complete: r.complete };
+}
+
 function cellsFor(view: BBox): { cells: Cell[]; complete: boolean } {
   const latPad = (view.lamax - view.lamin) * 0.1;
   const lonPad = (view.lomax - view.lomin) * 0.1;
@@ -221,10 +237,24 @@ export function useTiledFeed() {
   tickRef.current = tick;
 
   const lastView = useRef<BBox | null>(null);
+  const pin = useRef<{ lat: number; lon: number } | null>(null);
+  /** Keep the area around this point (the selected aircraft) loaded; null to stop. */
+  const setPin = useCallback(
+    (p: { lat: number; lon: number } | null) => {
+      const before = pin.current ? cellAt(pin.current.lat, pin.current.lon).key : null;
+      pin.current = p;
+      const after = p ? cellAt(p.lat, p.lon).key : null;
+      if (before === after || !lastView.current) return;
+      active.current = withPin(cellsFor(lastView.current), p);
+      publish();
+      if (!busy.current && active.current.cells.some((c) => !data.current.has(c.key))) void tickRef.current();
+    },
+    [publish],
+  );
   const setView = useCallback(
     (view: BBox) => {
       lastView.current = view;
-      active.current = cellsFor(view);
+      active.current = withPin(cellsFor(view), pin.current);
       publish();
       // New, never-fetched cells: start right away unless a request is already running.
       if (!busy.current && active.current.cells.some((c) => !data.current.has(c.key))) void tickRef.current();
@@ -241,7 +271,7 @@ export function useTiledFeed() {
     // Busy areas are known once the airports have loaded: rank a large view again then.
     loadMajorAirports()
       .then(() => {
-        if (!c.signal.aborted && lastView.current && !active.current.complete) active.current = cellsFor(lastView.current);
+        if (!c.signal.aborted && lastView.current && !active.current.complete) active.current = withPin(cellsFor(lastView.current), pin.current);
       })
       .catch(() => {});
     const onVisibility = () => !document.hidden && void tickRef.current();
@@ -253,5 +283,5 @@ export function useTiledFeed() {
     };
   }, []);
 
-  return { ...state, nextAt: null as number | null, setView };
+  return { ...state, nextAt: null as number | null, setView, setPin };
 }
