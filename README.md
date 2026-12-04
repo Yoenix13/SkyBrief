@@ -1,46 +1,137 @@
+<div align="center">
+
+<img src="docs/logo.svg" width="88" alt="SkyBrief logo">
+
 # SkyBrief
+
+**Live air traffic, weather and airspace for pilots, in 2D and 3D.**
 
 *A YOENIX Labs project: software engineering for aviation.*
 
-Live air-traffic picture for pilots: a full-screen dark "glass cockpit" map of aircraft from
-[adsb.fi](https://adsb.fi) (refreshed every 3 seconds), the [OpenSky Network](https://opensky-network.org)
-or [adsb.lol](https://adsb.lol) (every 15 seconds).
+[**Open the live app →**](https://skybrief-olive.vercel.app)
 
-- Plane icons rotated to true track, coloured by altitude band
-- Click an aircraft → side panel with callsign, altitude / flight level, ground speed, heading and vertical speed
-  (plus squawk, with an alert for 7500/7600/7700), and a 3-minute projected track on the map
-- Callsign labels at close zoom, hover tooltip, `Esc` closes the panel, bottom sheet on phones
-- **Every airport in the world** (~49,000 from OurAirports): major airports at once, small airfields
-  as you zoom in. Click one for its METAR / TAF and flight category (VFR, MVFR, IFR, LIFR), the best
-  runway for the current wind with head/crosswind, runways, frequencies, traffic nearby, winds
-  aloft, local time, sunrise / sunset, and links to charts
-- **Click anywhere** (any city, country or patch of ocean) for a location briefing: place name, model
-  weather (wind, gusts, visibility, cloud layers, freezing level, convection, icing risk), winds
-  aloft from 5,000 ft to FL340, the nearest airports and weather report, traffic overhead, daylight
-  and country facts
-- **Runways** drawn to scale from zoom 10, coloured by surface, with designators up close
-- Airline logos, registration-country flags and aircraft silhouettes by type (airliner,
-  wide-body, business jet, light aircraft, helicopter, glider), military flag
-- **Weather maps**, each with a legend that explains it, its units, its time and the value under
-  the cursor:
-  - observed: radar, METAR flight categories (VFR / MVFR / IFR / LIFR) at ~5,000 stations
-    worldwide, SIGMETs (thunderstorms, turbulence, icing, volcanic ash…)
-  - forecast model, whole world: wind with moving particles and temperature at SFC, FL050, FL100,
-    FL180, FL300, FL340, FL390; clouds, precipitation, pressure with isobars, visibility, freezing
-    level, thunderstorm potential (CAPE)
-  - map styles: dark, satellite, terrain
-- **FIR boundaries**, and the FIR (plus upper / lower airspace) of every aircraft, airport and place
-- **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
-  military, emergencies (7500 / 7600 / 7700)
+![React](https://img.shields.io/badge/React_19-20232a?logo=react&logoColor=61dafb)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite_8-646cff?logo=vite&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?logo=leaflet&logoColor=white)
+![MapLibre](https://img.shields.io/badge/MapLibre_GL-396cb2?logo=maplibre&logoColor=white)
+![deck.gl](https://img.shields.io/badge/deck.gl-0b1220)
+![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
+![Data: adsb.fi](https://img.shields.io/badge/traffic-adsb.fi-36e3c4)
+
+<img src="docs/screenshots/3d-demo.webp" width="880" alt="SkyBrief 3D view: live traffic over Tokyo Bay, then the camera follows a Japan Airlines flight climbing out of Haneda">
+
+<sub>Live traffic over Tokyo in the 3D view, then <b>Follow</b> mode riding behind JAL187 out of Haneda. Recorded from the app with real data.</sub>
+
+</div>
+
+---
+
+## Highlights
+
+| | |
+|---|---|
+| ✈️ **Every aircraft, live** | Thousands of flights refreshed every 3 seconds, gliding smoothly between updates, coloured by altitude |
+| 🛰️ **Realistic 3D** | Satellite imagery on real terrain, a sky lit by the real sun, 3D buildings, runways and a 3D model for each type of aircraft |
+| 🎥 **Follow & cockpit cameras** | Chase any flight from behind or ride in the cockpit; drag to look around |
+| 🌦️ **Aviation weather** | Radar, METAR flight categories, SIGMETs, wind and temperature at flight levels, clouds, isobars, icing, thunderstorms, each with a legend that explains it |
+| 🛬 **49,000 airports** | METAR / TAF, best runway for the wind, frequencies, charts, traffic nearby |
+| 🗺️ **Airspace** | FIR / UIR boundaries, and the FIR of every flight, airport and place |
+| 📍 **Brief anywhere** | Click any point on Earth for a weather and winds-aloft briefing |
+| 🔎 **Find & filter** | Search airports, places and flights; filter by altitude, type, military, emergencies |
+
+## Screenshots
+
+### 3D view
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/3d-follow.jpg" alt="Follow camera behind a Skymark Boeing 737 over the mountains west of Tokyo"><br><sub><b>Follow camera.</b> Chasing a Skymark 737 from Tokyo Haneda to Kobe, with its trail in the air.</sub></td>
+<td width="50%"><img src="docs/screenshots/3d-overview.jpg" alt="Tokyo Bay in 3D with live traffic, airport names and altitude lines"><br><sub><b>Overview.</b> Tokyo Bay with live traffic, airport names and a line from each aircraft to the ground.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/3d-airport.jpg" alt="Tokyo Haneda airport in 3D with runways drawn on the ground and aircraft at the gates"><br><sub><b>Airports in 3D.</b> Haneda with runways drawn on the ground and aircraft at the gates.</sub></td>
+<td><img src="docs/screenshots/3d-cockpit.jpg" alt="Cockpit view from an airliner over Japan"><br><sub><b>Cockpit view.</b> The pilot's view from the selected flight, with the sky at the real time of day.</sub></td>
+</tr>
+</table>
+
+### Live map
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/map.jpg" alt="Dark map of the Benelux and western Germany full of live traffic coloured by altitude"><br><sub><b>Live traffic.</b> Every aircraft over western Europe, coloured by altitude band, with callsigns and airports.</sub></td>
+<td width="50%"><img src="docs/screenshots/flight.jpg" alt="British Airways flight from Hong Kong to London Heathrow selected, with route, altitude, speed and track"><br><sub><b>Flight details.</b> Route, progress, instruments, airline and aircraft for a British Airways A35K into Heathrow.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/airport.jpg" alt="London Heathrow briefing panel with METAR, TAF, best runway for the wind"><br><sub><b>Airport briefing.</b> Heathrow METAR and TAF, flight category, and the best runway for the wind.</sub></td>
+<td><img src="docs/screenshots/categories.jpg" alt="Europe with thousands of airport weather reports coloured VFR, MVFR, IFR, LIFR"><br><sub><b>Flight categories.</b> About 5,000 airport weather reports worldwide, coloured VFR / MVFR / IFR / LIFR.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/firs.jpg" alt="FIR boundaries over Europe with codes and names"><br><sub><b>Airspace.</b> Flight Information Region boundaries with their codes and names.</sub></td>
+</tr>
+</table>
+
+## All features
+
+<details open>
+<summary><b>Traffic</b></summary>
+
+- Live aircraft from [adsb.fi](https://adsb.fi) (every 3 s), the [OpenSky Network](https://opensky-network.org)
+  or [adsb.lol](https://adsb.lol) (every 15 s), across the whole visible map
+- Icons rotated to true track and coloured by altitude band, moving smoothly between updates
+- Click an aircraft for callsign, route, altitude / flight level, ground speed, heading, vertical
+  speed, squawk (with an alert for 7500 / 7600 / 7700), airline logo, registration-country flag
+  and aircraft type, plus a 3-minute projected track
 - **Trails**: where each aircraft has flown since the page opened, coloured by altitude
-- **3D view**: satellite imagery on real terrain under a sky lit by the real sun, 3D buildings,
-  runways and airport names; every aircraft as a 3D model of its type (airliner, wide-body,
-  business jet, light aircraft, helicopter, glider) at its real altitude, banking and climbing,
-  gliding smoothly between updates. **Follow** a flight from behind or ride in the **cockpit**;
-  on-screen buttons zoom, tilt and turn the camera
+- **Filters**: callsign / registration / type, altitude band, kind of aircraft, on the ground,
+  military, emergencies
+</details>
+
+<details open>
+<summary><b>3D view</b></summary>
+
+- Satellite imagery on real terrain under a sky lit by the real sun: day, golden hour, dusk, night
+- 3D buildings close up, runways drawn on the ground, airport names
+- A 3D model for each type of aircraft (airliner, wide-body, business jet, light aircraft,
+  helicopter, glider) at its real altitude, climbing, descending and banking in turns
+- **Follow** a flight from behind or ride in the **cockpit**: drag to look around, scroll for
+  distance, `Esc` to stop
+- On-screen buttons to zoom, tilt, turn and point north
+</details>
+
+<details open>
+<summary><b>Airports and places</b></summary>
+
+- **Every airport in the world** (~49,000 from OurAirports): METAR / TAF and flight category, the
+  best runway for the current wind with head / crosswind, runways, frequencies, traffic nearby,
+  winds aloft, local time, sunrise / sunset, and links to charts
+- **Runways** drawn to scale from zoom 10, coloured by surface, with designators up close
+- **Click anywhere** (a city, a country, the open ocean) for a briefing: place name, model weather
+  (wind, gusts, visibility, cloud layers, freezing level, convection, icing risk), winds aloft from
+  5,000 ft to FL340, the nearest airports and their weather, traffic overhead, daylight
+</details>
+
+<details open>
+<summary><b>Weather and airspace</b></summary>
+
+Each weather map has a legend that explains it, its units, its time and the value under the cursor.
+
+- Observed: radar, METAR flight categories (VFR / MVFR / IFR / LIFR) at ~5,000 stations worldwide,
+  SIGMETs (thunderstorms, turbulence, icing, volcanic ash…)
+- Forecast model, whole world: wind with moving particles and temperature at SFC, FL050, FL100,
+  FL180, FL300, FL340 and FL390; clouds, precipitation, pressure with isobars, visibility,
+  freezing level, thunderstorm potential (CAPE)
+- **FIR boundaries**, and the FIR (plus upper / lower airspace) of every aircraft, airport and place
+- Map styles: dark, satellite, terrain; **day / night** overlay
+</details>
+
+<details open>
+<summary><b>Getting around</b></summary>
+
 - **Search** airports (ICAO, IATA, name), cities and places, and flights in view; press `/`
-- **Locate me**, a **day / night** overlay, live motion between updates
-- Zoom level readout with +/−, a scale bar in NM and km, and the coordinates under the cursor
+- **Locate me**; zoom level with +/−, a scale bar in NM and km, and the coordinates under the cursor
+- Works on phones, with a bottom sheet for details
+</details>
 
 ## Run it
 
